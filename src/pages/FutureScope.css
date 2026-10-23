@@ -1,0 +1,249 @@
+.future-scope-page {
+  padding-bottom: 60px;
+}
+
+.future-header-banner {
+  background: linear-gradient(135deg, #091a36 0%, #0f2c59 100%);
+  color: #ffffff;
+  padding: 38px 0 44px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.fhb-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.15);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  margin-bottom: 8px;
+}
+
+.fhb-content h1 {
+  font-size: 2.1rem;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.fhb-content p {
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  max-width: 650px;
+}
+
+.future-content-container {
+  margin-top: -24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.future-tabs-nav {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  overflow-x: auto;
+}
+
+.ft-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.ft-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--primary);
+}
+
+.ft-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(15, 44, 89, 0.2);
+}
+
+/* Feature Detail Card */
+.feature-detail-card {
+  padding: 36px;
+}
+
+.fdc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.fdc-title-side {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.fdc-icon-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg);
+  background: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fdc-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #2563eb;
+  background: #dbeafe;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.fdc-title-side h2 {
+  font-size: 1.45rem;
+  color: var(--primary-dark);
+  margin-top: 3px;
+}
+
+.fdc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #047857;
+  background: #dcfce7;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+}
+
+.fdc-desc {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.fdc-specs-section h3 {
+  font-size: 1.05rem;
+  color: var(--primary-dark);
+  margin-bottom: 16px;
+}
+
+.specs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.spec-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+}
+
+.spec-bullet {
+  font-family: monospace;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--primary);
+  background: #ffffff;
+  border: 1px solid var(--border-medium);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.spec-card p {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.fdc-pipeline-box {
+  background: #091a36;
+  color: #ffffff;
+  padding: 20px;
+  border-radius: var(--radius-md);
+}
+
+.pipeline-title {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+
+.pipeline-diagram code {
+  font-family: monospace;
+  font-size: 0.88rem;
+  color: #67e8f9;
+  word-break: break-all;
+}
+
+/* Academic Value Section */
+.academic-value-section {
+  padding: 28px;
+}
+
+.avs-title {
+  font-size: 1.15rem;
+  color: var(--primary-dark);
+  margin-bottom: 16px;
+}
+
+.avs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.avs-item strong {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--primary-dark);
+  margin-bottom: 4px;
+}
+
+.avs-item p {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 860px) {
+  .avs-grid {
+    grid-template-columns: 1fr;
+  }
+}
