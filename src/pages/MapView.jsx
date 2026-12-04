@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { 
   MapContainer, 
@@ -16,29 +16,28 @@ import {
   Calendar, 
   Clock, 
   CheckCircle2, 
-  RefreshCw, 
   AlertCircle,
   PlusCircle,
-  Maximize2
+  Building2
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { useComplaints } from '../context/ComplaintContext';
-import { CATEGORIES, WARDS } from '../data/categories';
+import { CATEGORIES, WARDS, PUNE_LOCALITIES } from '../data/categories';
 import './MapView.css';
 
 // Status Pin Generator for Leaflet
 const createStatusPin = (status = 'Pending') => {
-  let color = '#d97706'; // Pending: Amber
+  let color = '#F59E0B'; // Pending: Amber
   let letter = 'P';
 
   if (status === 'In Progress') {
-    color = '#2563eb'; // In Progress: Royal Blue
+    color = '#2563EB'; // In Progress: Royal Blue
     letter = 'IP';
   } else if (status === 'Resolved') {
-    color = '#16a34a'; // Resolved: Green
+    color = '#10B981'; // Resolved: Green
     letter = '✓';
   } else if (status === 'Rejected') {
-    color = '#dc2626'; // Rejected: Red
+    color = '#EF4444'; // Rejected: Red
     letter = '✕';
   }
 
@@ -73,7 +72,7 @@ const createStatusPin = (status = 'Pending') => {
 };
 
 // Controller to smoothly pan map when a complaint is selected
-function MapController({ targetCoords, zoom = 15 }) {
+function MapController({ targetCoords, zoom = 14 }) {
   const map = useMap();
 
   useEffect(() => {
@@ -97,7 +96,9 @@ export default function MapView() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [wardFilter, setWardFilter] = useState('all');
   const [activeComplaint, setActiveComplaint] = useState(null);
-  const [targetCoords, setTargetCoords] = useState([22.7196, 75.8577]);
+  
+  // Center of Pune, Maharashtra
+  const [targetCoords, setTargetCoords] = useState([18.5204, 73.8567]);
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
 
   // Filter complaints for map markers
@@ -126,205 +127,197 @@ export default function MapView() {
 
   return (
     <div className="map-view-page">
-      {/* Top Map Control Bar */}
-      <div className="map-top-bar">
-        <div className="container map-top-bar-content">
-          <div className="mtb-title-group">
-            <MapPin size={22} className="text-primary" />
-            <div>
-              <h2>Nagar Nigam Civic GIS Map</h2>
-              <span className="mtb-sub">Real-time geo-spatial tracking of complaints across municipal wards</span>
-            </div>
+      {/* Map Control Header */}
+      <div className="map-header-bar">
+        <div className="map-title-group">
+          <div className="map-badge">
+            <Building2 size={15} />
+            <span>Pune Municipal Corporation GIS Ward Portal</span>
           </div>
+          <h1>Interactive Civic Complaint Map</h1>
+        </div>
 
-          <div className="mtb-filters-group">
-            {/* Status Filter */}
-            <div className="filter-pill-select">
-              <span className="fps-label">Status:</span>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="fps-select"
-              >
-                <option value="all">All ({complaints.length})</option>
-                <option value="Pending">Pending Review</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Resolved">Resolved</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-            </div>
-
-            {/* Category Filter */}
-            <div className="filter-pill-select">
-              <span className="fps-label">Category:</span>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="fps-select"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Ward Filter */}
-            <div className="filter-pill-select">
-              <span className="fps-label">Ward:</span>
-              <select
-                value={wardFilter}
-                onChange={(e) => setWardFilter(e.target.value)}
-                className="fps-select"
-              >
-                {WARDS.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Toggle Side Panel Button */}
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm toggle-list-btn"
-              onClick={() => setSidePanelOpen(!sidePanelOpen)}
-            >
-              <Layers size={14} />
-              <span>{sidePanelOpen ? 'Hide List' : 'Show List'}</span>
-            </button>
-          </div>
+        <div className="map-legend-row">
+          <span className="legend-item"><span className="legend-dot pending" /> Pending ({complaints.filter(c => c.status === 'Pending').length})</span>
+          <span className="legend-item"><span className="legend-dot progress" /> In Progress ({complaints.filter(c => c.status === 'In Progress').length})</span>
+          <span className="legend-item"><span className="legend-dot resolved" /> Resolved ({complaints.filter(c => c.status === 'Resolved').length})</span>
         </div>
       </div>
 
-      {/* Main Map Canvas Area */}
-      <div className="map-canvas-container">
-        {/* Leaflet Map Element */}
-        <MapContainer
-          center={targetCoords}
-          zoom={13}
-          scrollWheelZoom={true}
-          className="fullscreen-leaflet-map"
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-
-          <MapController targetCoords={targetCoords} />
-
-          {/* Render Markers for complaints */}
-          {filteredComplaints.map((item) => (
-            <Marker
-              key={item.id}
-              position={[item.lat, item.lng]}
-              icon={createStatusPin(item.status)}
-              eventHandlers={{
-                click: () => {
-                  setActiveComplaint(item);
-                }
-              }}
+      {/* Main Map + Side Panel Container */}
+      <div className="map-main-wrapper card">
+        {/* Filter Bar above Map */}
+        <div className="map-filters-strip">
+          <div className="filter-select-group">
+            <Filter size={15} className="f-icon" />
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="map-select"
             >
-              <Popup className="civic-map-popup">
-                <div className="popup-card-content">
-                  <div className="popup-thumb-wrap">
-                    <img src={item.imageUrl} alt={item.title} className="popup-thumb" />
-                    <span className="popup-cat-pill">{item.categoryLabel}</span>
-                  </div>
-                  <div className="popup-body">
-                    <div className="popup-meta-row">
-                      <span className="popup-id">#{item.id}</span>
-                      <StatusBadge status={item.status} size="small" />
-                    </div>
-                    <h4 className="popup-title">{item.title}</h4>
-                    <p className="popup-location">
-                      <MapPin size={12} className="loc-red" />
-                      <span>{item.location}</span>
-                    </p>
-                    <div className="popup-footer">
-                      <span className="popup-date">
-                        {new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                      </span>
-                      <Link to={`/#${item.id}`} className="popup-view-link">
-                        View in Feed →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-        </MapContainer>
-
-        {/* Legend Box floating over map */}
-        <div className="map-floating-legend card">
-          <div className="legend-title">
-            <strong>Map Marker Legend</strong>
+              <option value="all">All Categories</option>
+              {CATEGORIES.filter(c => c.id !== 'all').map((c) => (
+                <option key={c.id} value={c.id}>{c.label}</option>
+              ))}
+            </select>
           </div>
-          <div className="legend-items">
-            <div className="legend-item">
-              <span className="legend-color-dot dot-amber">P</span>
-              <span>Pending Review</span>
-            </div>
-            <div className="legend-item">
-              <span className="legend-color-dot dot-blue">IP</span>
-              <span>In Progress</span>
-            </div>
-            <div className="legend-item">
-              <span className="legend-color-dot dot-green">✓</span>
-              <span>Resolved</span>
-            </div>
-            <div className="legend-item">
-              <span className="legend-color-dot dot-red">✕</span>
-              <span>Rejected</span>
-            </div>
+
+          <div className="filter-select-group">
+            <MapPin size={15} className="f-icon" />
+            <select
+              value={wardFilter}
+              onChange={(e) => setWardFilter(e.target.value)}
+              className="map-select"
+            >
+              <option value="all">All Pune Wards</option>
+              {WARDS.filter(w => w.id !== 'all').map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-select-group">
+            <Clock size={15} className="f-icon" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="map-select"
+            >
+              <option value="all">All Statuses</option>
+              <option value="Pending">Pending Review</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+          </div>
+
+          <div className="map-count-indicator">
+            <span>Showing <strong>{filteredComplaints.length}</strong> geolocations in Pune</span>
           </div>
         </div>
 
-        {/* Side Panel: Complaints List & Details */}
-        {sidePanelOpen && (
-          <aside className="map-side-panel card">
-            <div className="side-panel-header">
-              <div className="sph-left">
-                <h3>Ward Grievances ({filteredComplaints.length})</h3>
-                <span className="sph-sub">Click any item to pan and zoom</span>
-              </div>
-              <Link to="/register" className="btn btn-accent btn-sm">
-                <PlusCircle size={14} />
-                <span>Report Issue</span>
-              </Link>
-            </div>
+        {/* Map & List Split */}
+        <div className="map-split-view">
+          {/* Leaflet Map */}
+          <div className="leaflet-fullscreen-container">
+            <MapContainer
+              center={[18.5204, 73.8567]}
+              zoom={13}
+              scrollWheelZoom={true}
+              style={{ height: '620px', width: '100%', borderRadius: '0 0 0 var(--radius-lg)' }}
+            >
+              <TileLayer
+                attribution='&copy; OpenStreetMap contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              <MapController targetCoords={targetCoords} />
 
-            <div className="side-panel-list">
-              {filteredComplaints.map((item) => {
-                const isSelected = activeComplaint?.id === item.id;
-
-                return (
-                  <div
-                    key={item.id}
-                    className={`side-complaint-item ${isSelected ? 'selected' : ''}`}
-                    onClick={() => handleSelectComplaint(item)}
-                  >
-                    <img src={item.imageUrl} alt={item.title} className="sci-thumb" />
-                    <div className="sci-info">
-                      <div className="sci-header">
-                        <span className="sci-id">#{item.id}</span>
-                        <StatusBadge status={item.status} size="small" />
+              {filteredComplaints.map((item) => (
+                <Marker
+                  key={item.id}
+                  position={[item.lat, item.lng]}
+                  icon={createStatusPin(item.status)}
+                  eventHandlers={{
+                    click: () => setActiveComplaint(item)
+                  }}
+                >
+                  <Popup>
+                    <div className="leaflet-popup-card">
+                      <span className="popup-token">{item.id}</span>
+                      <h4 className="popup-title">{item.title}</h4>
+                      <p className="popup-location">
+                        <MapPin size={12} /> {item.location}
+                      </p>
+                      <div className="popup-meta-row">
+                        <span className="popup-cat">{item.categoryLabel}</span>
+                        <StatusBadge status={item.status} />
                       </div>
-                      <h4 className="sci-title">{item.title}</h4>
-                      <div className="sci-location">
-                        <MapPin size={11} className="loc-red" />
-                        <span>{item.location}</span>
-                      </div>
-                      <div className="sci-footer">
-                        <span className="sci-dept">{item.department}</span>
-                        <span className="sci-latlng">{item.lat.toFixed(3)}, {item.lng.toFixed(3)}</span>
-                      </div>
+                      <Link to={`/feed#${item.id}`} className="popup-view-btn">
+                        View in Feed →
+                      </Link>
                     </div>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          </div>
+
+          {/* Side Drawer with Selected Complaint or Ward List */}
+          <div className="map-side-panel">
+            {activeComplaint ? (
+              <div className="selected-complaint-box">
+                <div className="sc-header">
+                  <span className="sc-id">{activeComplaint.id}</span>
+                  <StatusBadge status={activeComplaint.status} />
+                </div>
+
+                <div className="sc-img-wrap">
+                  <img src={activeComplaint.imageUrl} alt={activeComplaint.title} />
+                </div>
+
+                <h3 className="sc-title">{activeComplaint.title}</h3>
+                <p className="sc-desc">{activeComplaint.description}</p>
+
+                <div className="sc-meta-list">
+                  <div className="sc-meta-item">
+                    <span className="sc-lbl">Location:</span>
+                    <span>{activeComplaint.location}</span>
                   </div>
-                );
-              })}
-            </div>
-          </aside>
-        )}
+                  <div className="sc-meta-item">
+                    <span className="sc-lbl">Category:</span>
+                    <span>{activeComplaint.categoryLabel}</span>
+                  </div>
+                  <div className="sc-meta-item">
+                    <span className="sc-lbl">Assigned:</span>
+                    <span>{activeComplaint.department}</span>
+                  </div>
+                  {activeComplaint.officialRemarks && (
+                    <div className="sc-official-note">
+                      <strong>PMC Official Remarks:</strong>
+                      <p>"{activeComplaint.officialRemarks}"</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="sc-actions">
+                  <Link to={`/feed#${activeComplaint.id}`} className="btn btn-primary btn-block">
+                    View Full Feed Post
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-block"
+                    onClick={() => setActiveComplaint(null)}
+                  >
+                    Back to Pune List
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="map-items-list">
+                <h4>Pune Wards Complaints ({filteredComplaints.length})</h4>
+                <p className="sub-lbl">Click any marker or card below to inspect coordinates</p>
+
+                <div className="items-scroll-list">
+                  {filteredComplaints.map((item) => (
+                    <div
+                      key={item.id}
+                      className="map-mini-card"
+                      onClick={() => handleSelectComplaint(item)}
+                    >
+                      <div className="mini-card-top">
+                        <span className="mini-id">{item.id}</span>
+                        <StatusBadge status={item.status} />
+                      </div>
+                      <h5>{item.title}</h5>
+                      <span className="mini-loc">
+                        <MapPin size={12} /> {item.location}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

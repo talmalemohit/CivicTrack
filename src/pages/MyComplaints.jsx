@@ -15,8 +15,10 @@ import {
   ChevronDown, 
   ChevronUp, 
   Eye, 
-  ExternalLink,
-  MessageSquare
+  X,
+  MessageSquare,
+  Building2,
+  ExternalLink
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import Timeline from '../components/Timeline';
@@ -32,15 +34,18 @@ export default function MyComplaints() {
   const [activeTab, setActiveTab] = useState('All'); // 'All' | 'Pending' | 'In Progress' | 'Resolved' | 'Rejected'
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedId, setExpandedId] = useState(null);
-  const [scopeFilter, setScopeFilter] = useState('me'); // 'me' (Rajesh Sharma) | 'all'
+  const [selectedModalComplaint, setSelectedModalComplaint] = useState(null);
+  const [scopeFilter, setScopeFilter] = useState('me'); // 'me' | 'all'
 
   // Filter complaints
   const filteredList = useMemo(() => {
     return complaints.filter((item) => {
-      // Scope filter: Rajesh Sharma vs all
+      // Scope filter: my grievances vs all
       if (scopeFilter === 'me') {
-        const isMine = item.author?.name === user.name || item.author?.name === 'Rajesh Sharma';
+        const isMine = 
+          item.author?.name === user?.name || 
+          item.author?.name === 'Aditya Patil' ||
+          item.author?.email === user?.email;
         if (!isMine) return false;
       }
 
@@ -66,17 +71,17 @@ export default function MyComplaints() {
 
       return true;
     });
-  }, [complaints, scopeFilter, activeTab, selectedCategory, searchQuery, user.name]);
-
-  const toggleExpand = (id) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
+  }, [complaints, scopeFilter, activeTab, selectedCategory, searchQuery, user?.name, user?.email]);
 
   // Counts for tabs
   const tabCounts = useMemo(() => {
     const base = complaints.filter((c) => {
       if (scopeFilter === 'me') {
-        return c.author?.name === user.name || c.author?.name === 'Rajesh Sharma';
+        return (
+          c.author?.name === user?.name || 
+          c.author?.name === 'Aditya Patil' ||
+          c.author?.email === user?.email
+        );
       }
       return true;
     });
@@ -87,270 +92,279 @@ export default function MyComplaints() {
       resolved: base.filter((c) => c.status === 'Resolved').length,
       rejected: base.filter((c) => c.status === 'Rejected').length
     };
-  }, [complaints, scopeFilter, user.name]);
+  }, [complaints, scopeFilter, user?.name, user?.email]);
 
   return (
     <div className="my-complaints-page">
-      {/* Header Banner */}
-      <div className="my-complaints-header">
-        <div className="container">
-          <div className="mch-row">
-            <div>
-              <span className="mch-tag">CITIZEN GRIEVANCE TRACKER</span>
-              <h1>My Registered Complaints</h1>
-              <p>
-                Track live department progress, field inspection notes, and official redressal timelines for your logged issues.
-              </p>
-            </div>
-            <Link to="/register" className="btn btn-accent btn-lg mch-lodge-btn">
-              <PlusCircle size={18} />
-              <span>Lodge New Grievance</span>
-            </Link>
+      {/* Page Header */}
+      <div className="complaints-header-row">
+        <div>
+          <div className="header-tag">
+            <Building2 size={15} />
+            <span>Pune Municipal Corporation Grievance Tracker</span>
           </div>
+          <h1 className="page-title">My Registered Complaints</h1>
+          <p className="page-sub">
+            Track real-time status updates, field engineer actions, and official verification proofs.
+          </p>
         </div>
+
+        <Link to="/register" className="btn btn-primary">
+          <PlusCircle size={18} />
+          <span>Report New Grievance</span>
+        </Link>
       </div>
 
-      <div className="container mc-content-wrap">
-        {/* Scope Toggle & Stats Bar */}
-        <div className="mc-top-bar card">
-          <div className="scope-switch-group">
+      {/* Scope Selector: My Complaints vs All Wards */}
+      <div className="scope-pills-bar">
+        <button
+          type="button"
+          className={`scope-pill ${scopeFilter === 'me' ? 'active' : ''}`}
+          onClick={() => setScopeFilter('me')}
+        >
+          <span>My Submissions ({tabCounts.all})</span>
+        </button>
+
+        <button
+          type="button"
+          className={`scope-pill ${scopeFilter === 'all' ? 'active' : ''}`}
+          onClick={() => setScopeFilter('all')}
+        >
+          <span>All Public Complaints ({complaints.length})</span>
+        </button>
+      </div>
+
+      {/* Search & Category Filter Controls */}
+      <div className="complaints-filters-card card">
+        <div className="search-box">
+          <Search size={18} className="search-icon" />
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Search by Complaint ID (e.g. PMC-2026-0842), title, or location..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
             <button
               type="button"
-              className={`scope-btn ${scopeFilter === 'me' ? 'active' : ''}`}
-              onClick={() => setScopeFilter('me')}
+              className="clear-btn"
+              onClick={() => setSearchQuery('')}
             >
-              <User size={15} />
-              <span>Submitted by Me ({user.name.split(' ')[0]})</span>
+              Clear
             </button>
-            <button
-              type="button"
-              className={`scope-btn ${scopeFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setScopeFilter('all')}
-            >
-              <span>All Civic Complaints ({complaints.length})</span>
-            </button>
-          </div>
-
-          <div className="mc-quick-stats">
-            <div className="mqs-item">
-              <span className="mqs-num">{tabCounts.all}</span>
-              <span className="mqs-lbl">Total</span>
-            </div>
-            <div className="mqs-item">
-              <span className="mqs-num text-amber">{tabCounts.pending}</span>
-              <span className="mqs-lbl">Pending</span>
-            </div>
-            <div className="mqs-item">
-              <span className="mqs-num text-cyan">{tabCounts.inProgress}</span>
-              <span className="mqs-lbl">In Progress</span>
-            </div>
-            <div className="mqs-item">
-              <span className="mqs-num text-green">{tabCounts.resolved}</span>
-              <span className="mqs-lbl">Resolved</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Filter Tabs & Search Controls */}
-        <div className="mc-controls-card card">
-          {/* Status Tabs */}
-          <div className="status-tabs-row">
-            {[
-              { id: 'All', label: 'All Issues', count: tabCounts.all },
-              { id: 'Pending', label: 'Pending Review', count: tabCounts.pending },
-              { id: 'In Progress', label: 'In Progress', count: tabCounts.inProgress },
-              { id: 'Resolved', label: 'Resolved', count: tabCounts.resolved },
-              { id: 'Rejected', label: 'Rejected', count: tabCounts.rejected }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                <span>{tab.label}</span>
-                <span className="tab-pill">{tab.count}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Secondary Controls (Search + Category) */}
-          <div className="mc-search-filter-row">
-            <div className="mc-search-wrap">
-              <Search size={16} className="search-icon" />
-              <input
-                type="text"
-                placeholder="Search ticket ID, title, landmark..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="mc-search-input"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="clear-search-btn"
-                  onClick={() => setSearchQuery('')}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            <div className="mc-cat-wrap">
-              <Filter size={15} className="filter-icon" />
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="mc-select"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Complaints Listing */}
-        <div className="mc-list-container">
-          {filteredList.length > 0 ? (
-            filteredList.map((item) => {
-              const isExpanded = expandedId === item.id;
-              const formattedDate = new Date(item.createdAt).toLocaleDateString('en-GB', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric'
-              });
-
-              return (
-                <div key={item.id} className={`mc-ticket-card card ${isExpanded ? 'expanded' : ''}`}>
-                  {/* Card Main Summary Header */}
-                  <div className="ticket-summary-header" onClick={() => toggleExpand(item.id)}>
-                    <div className="tsh-left">
-                      <div className="tsh-thumb-wrap">
-                        <img src={item.imageUrl} alt={item.title} className="tsh-thumb" />
-                      </div>
-                      <div className="tsh-info">
-                        <div className="tsh-badge-row">
-                          <span className="tsh-id">{item.id}</span>
-                          <span className="tsh-cat">{item.categoryLabel}</span>
-                          <span className="tsh-date">
-                            <Calendar size={12} /> {formattedDate}
-                          </span>
-                        </div>
-                        <h3 className="tsh-title">{item.title}</h3>
-                        <div className="tsh-location">
-                          <MapPin size={13} className="loc-pin" />
-                          <span>{item.location}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="tsh-right">
-                      <StatusBadge status={item.status} />
-                      <button 
-                        type="button" 
-                        className="expand-toggle-btn"
-                        aria-label="Toggle details"
-                      >
-                        {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expanded Details & Timeline */}
-                  {isExpanded && (
-                    <div className="ticket-expanded-details fade-in">
-                      <div className="details-grid">
-                        {/* Left Sub-column: Description & Evidence */}
-                        <div className="details-main-subcol">
-                          <div className="expanded-section">
-                            <h4 className="detail-subheading">Citizen Grievance Description</h4>
-                            <p className="detail-desc-text">{item.description}</p>
-                          </div>
-
-                          {/* Official Remarks / Resolution Details */}
-                          {item.officialRemarks && (
-                            <div className="expanded-official-remarks">
-                              <div className="eor-header">
-                                <ShieldCheck size={18} className="text-green" />
-                                <strong>Official Nagar Nigam Department Note</strong>
-                              </div>
-                              <p className="eor-text">"{item.officialRemarks}"</p>
-                              <div className="eor-footer">
-                                <span>Department: <strong>{item.department}</strong></span>
-                                <span>Designated Officer: <strong>{item.assignedOfficer || 'Junior Engineer'}</strong></span>
-                              </div>
-
-                              {item.resolutionPhoto && (
-                                <div className="resolution-photo-preview">
-                                  <span className="rpp-label">Redressal Verification Photograph:</span>
-                                  <img 
-                                    src={item.resolutionPhoto} 
-                                    alt="Resolution Evidence" 
-                                    className="rpp-img" 
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Quick Discussion comments count */}
-                          <div className="expanded-comments-summary">
-                            <MessageSquare size={15} />
-                            <span>{item.comments?.length || 0} discussion message(s) recorded</span>
-                            <Link to={`/#${item.id}`} className="view-in-feed-link">
-                              Open in Feed to Comment <ExternalLink size={12} />
-                            </Link>
-                          </div>
-                        </div>
-
-                        {/* Right Sub-column: Progression Timeline */}
-                        <div className="details-timeline-subcol">
-                          <div className="timeline-card-header">
-                            <Clock size={16} className="text-primary" />
-                            <h4>Grievance Audit Progression</h4>
-                          </div>
-                          <Timeline timeline={item.timeline} />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          ) : (
-            <div className="empty-mc-card card">
-              <div className="empty-mc-icon">
-                <FileText size={38} className="text-muted" />
-              </div>
-              <h3>No Grievances Found</h3>
-              <p>
-                No complaints matched your filter criteria. You can lodge a new complaint or switch to "All Civic Complaints" to see complaints submitted across all municipal wards.
-              </p>
-              <div className="empty-mc-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setActiveTab('All');
-                    setSelectedCategory('all');
-                    setSearchQuery('');
-                  }}
-                >
-                  Clear Filters
-                </button>
-                <Link to="/register" className="btn btn-primary">
-                  <PlusCircle size={16} />
-                  <span>Lodge New Complaint</span>
-                </Link>
-              </div>
-            </div>
           )}
         </div>
+
+        <div className="category-select-wrap">
+          <Filter size={16} className="filter-icon" />
+          <select
+            className="form-select category-dropdown"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+          >
+            {CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+
+      {/* Status Tabs Bar */}
+      <div className="status-tabs-row">
+        {[
+          { id: 'All', label: 'All Grievances', count: tabCounts.all },
+          { id: 'Pending', label: 'Pending Review', count: tabCounts.pending },
+          { id: 'In Progress', label: 'In Progress', count: tabCounts.inProgress },
+          { id: 'Resolved', label: 'Resolved', count: tabCounts.resolved },
+          { id: 'Rejected', label: 'Rejected', count: tabCounts.rejected }
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`status-tab ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            <span>{tab.label}</span>
+            <span className="tab-count-badge">{tab.count}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Complaints List / Table */}
+      {filteredList.length > 0 ? (
+        <div className="complaints-table-container card">
+          <div className="complaints-table-header">
+            <span className="col-id">Complaint ID</span>
+            <span className="col-title">Issue Title & Description</span>
+            <span className="col-cat">Category</span>
+            <span className="col-loc">Location</span>
+            <span className="col-date">Submitted</span>
+            <span className="col-status">Status</span>
+            <span className="col-action">Action</span>
+          </div>
+
+          <div className="complaints-table-body">
+            {filteredList.map((item) => (
+              <div key={item.id} className="complaint-table-row">
+                <div className="col-id">
+                  <span className="id-badge">{item.id}</span>
+                </div>
+
+                <div className="col-title">
+                  <div className="row-title-text">{item.title}</div>
+                  <div className="row-desc-preview">{item.description}</div>
+                </div>
+
+                <div className="col-cat">
+                  <span className="category-tag">{item.categoryLabel}</span>
+                </div>
+
+                <div className="col-loc">
+                  <span className="loc-text">
+                    <MapPin size={13} /> {item.location}
+                  </span>
+                </div>
+
+                <div className="col-date">
+                  <span className="date-text">
+                    <Calendar size={13} /> {new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </span>
+                </div>
+
+                <div className="col-status">
+                  <StatusBadge status={item.status} />
+                </div>
+
+                <div className="col-action">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm view-details-btn"
+                    onClick={() => setSelectedModalComplaint(item)}
+                  >
+                    <Eye size={14} />
+                    <span>View Details</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="empty-state-card card">
+          <AlertCircle size={44} color="#94A3B8" />
+          <h3>No complaints match your criteria</h3>
+          <p>You have no grievances under the selected status or category filters.</p>
+          <div className="empty-actions">
+            <Link to="/register" className="btn btn-primary">
+              <PlusCircle size={16} />
+              <span>Report an Issue</span>
+            </Link>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                setActiveTab('All');
+                setSelectedCategory('all');
+                setSearchQuery('');
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Details Modal / Drawer */}
+      {selectedModalComplaint && (
+        <div className="modal-backdrop" onClick={() => setSelectedModalComplaint(null)}>
+          <div className="complaint-details-modal card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-top-bar">
+              <div className="modal-title-group">
+                <span className="modal-token-id">{selectedModalComplaint.id}</span>
+                <StatusBadge status={selectedModalComplaint.status} />
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setSelectedModalComplaint(null)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-scroll-content">
+              {/* Title & Category */}
+              <h2 className="modal-issue-title">{selectedModalComplaint.title}</h2>
+              <div className="modal-tags-row">
+                <span className="modal-badge-cat">{selectedModalComplaint.categoryLabel}</span>
+                <span className="modal-badge-dept">{selectedModalComplaint.department}</span>
+                <span className="modal-badge-loc">
+                  <MapPin size={13} /> {selectedModalComplaint.location}
+                </span>
+              </div>
+
+              {/* Description */}
+              <div className="modal-section-block">
+                <h4>Description of Grievance</h4>
+                <p className="modal-desc-body">{selectedModalComplaint.description}</p>
+              </div>
+
+              {/* Photos: Evidence & Resolution */}
+              <div className="modal-photos-grid">
+                <div className="modal-photo-item">
+                  <span className="photo-lbl">Original Citizen Photograph:</span>
+                  <img src={selectedModalComplaint.imageUrl} alt="Grievance evidence" className="modal-img" />
+                </div>
+
+                {selectedModalComplaint.resolutionPhoto && (
+                  <div className="modal-photo-item">
+                    <span className="photo-lbl resolved-lbl">
+                      <CheckCircle2 size={14} color="#059669" /> Post-Repair Resolution Photograph:
+                    </span>
+                    <img src={selectedModalComplaint.resolutionPhoto} alt="Resolution evidence" className="modal-img" />
+                  </div>
+                )}
+              </div>
+
+              {/* Official Remarks */}
+              {selectedModalComplaint.officialRemarks && (
+                <div className="modal-official-remarks-box">
+                  <div className="or-header">
+                    <ShieldCheck size={16} color="#059669" />
+                    <strong>Pune Municipal Corporation Official Remarks:</strong>
+                  </div>
+                  <p className="or-text">"{selectedModalComplaint.officialRemarks}"</p>
+                  <span className="or-officer">
+                    Assigned Officer: <strong>{selectedModalComplaint.assignedOfficer}</strong>
+                  </span>
+                </div>
+              )}
+
+              {/* Step-by-Step Progress Timeline */}
+              <div className="modal-section-block">
+                <h4>Resolution Lifecycle Timeline</h4>
+                <Timeline steps={selectedModalComplaint.timeline} />
+              </div>
+            </div>
+
+            <div className="modal-footer-bar">
+              <span className="sla-info-text">
+                <Clock size={14} /> Maharashtra Public Services Act 48hr SLA Compliance
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setSelectedModalComplaint(null)}
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

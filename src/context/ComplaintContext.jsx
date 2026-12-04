@@ -5,10 +5,10 @@ import { useAuth } from './AuthContext';
 
 const ComplaintContext = createContext();
 
-const STORAGE_KEY = 'nagarconnect_complaints_v1';
+const STORAGE_KEY = 'nagarconnect_complaints_pune_v2';
 
 export function ComplaintProvider({ children }) {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
 
   const [complaints, setComplaints] = useState(() => {
     try {
@@ -34,29 +34,30 @@ export function ComplaintProvider({ children }) {
   const addComplaint = (formData) => {
     const categoryObj = CATEGORIES.find((c) => c.id === formData.category) || {};
     const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const newId = `NC-2026-${randomNum}`;
+    const newId = `PMC-2026-${randomNum}`;
 
     const newComplaint = {
       id: newId,
       title: formData.title,
       category: formData.category,
       categoryLabel: categoryObj.label || 'Civic Issue',
-      department: categoryObj.department || 'General Municipal Administration',
+      department: categoryObj.department || 'General Municipal Administration (PMC)',
       assignedOfficer: 'Pending Officer Assignment',
       description: formData.description,
-      location: formData.location || `${formData.wardName || 'Ward Area'}, Nagar Nigam Jurisdiction`,
-      wardId: formData.wardId || 'ward-12',
-      lat: formData.lat || 22.7196,
-      lng: formData.lng || 75.8577,
+      location: formData.location || `${formData.locality || 'Baner'}, Pune, Maharashtra`,
+      locality: formData.locality || 'Baner',
+      wardId: formData.wardId || 'ward-baner',
+      lat: formData.lat || 18.5204,
+      lng: formData.lng || 73.8567,
       status: 'Pending',
       urgency: formData.urgency || 'Medium',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       author: {
-        name: user?.name || 'Citizen User',
-        email: user?.email || 'citizen@nagarconnect.in',
+        name: user?.name || 'Aditya Patil',
+        email: user?.email || 'aditya.patil@example.com',
         avatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        ward: formData.wardName || 'Ward 12'
+        ward: formData.wardName || 'Ward 14 – Baner & Balewadi'
       },
       imageUrl: formData.imageUrl || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
       likesCount: 1,
@@ -64,7 +65,7 @@ export function ComplaintProvider({ children }) {
       comments: [
         {
           id: `c-init-${Date.now()}`,
-          author: 'Nagar Nigam Automated Grievance Desk',
+          author: 'Pune Municipal Corporation Helpdesk',
           isOfficial: true,
           text: `Grievance registered under token ${newId}. SLA timer initiated for 48 hours response.`,
           timestamp: new Date().toISOString()
@@ -74,13 +75,13 @@ export function ComplaintProvider({ children }) {
         {
           step: 'Complaint Registered',
           date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-          note: 'Civic grievance successfully registered with geo-coordinates and digital evidence.',
+          note: 'Civic grievance successfully registered with geotagged coordinates and digital evidence.',
           done: true
         },
         {
           step: 'Assigned to Ward Junior Engineer',
           date: 'Pending',
-          note: 'Awaiting routing to nodal officer by control room.',
+          note: 'Awaiting routing to nodal officer by Pune Municipal Corporation control room.',
           done: false
         },
         {
@@ -110,7 +111,7 @@ export function ComplaintProvider({ children }) {
     return newComplaint;
   };
 
-  // Update complaint status (Admin action)
+  // Update complaint status (Admin / Officer action)
   const updateComplaintStatus = (id, newStatus, remarks = '', resolutionPhoto = null) => {
     setComplaints((prev) =>
       prev.map((item) => {
@@ -124,7 +125,6 @@ export function ComplaintProvider({ children }) {
           minute: '2-digit'
         });
 
-        // Update timeline based on status
         let updatedTimeline = item.timeline.map((step) => ({ ...step }));
 
         if (newStatus === 'In Progress') {
@@ -200,83 +200,73 @@ export function ComplaintProvider({ children }) {
     );
   };
 
-  // Toggle upvote/like
+  // Toggle Like on a complaint
   const toggleLike = (id) => {
     setComplaints((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
-        const willLike = !item.likedByMe;
+        const liked = !!item.likedByMe;
         return {
           ...item,
-          likedByMe: willLike,
-          likesCount: willLike ? (item.likesCount || 0) + 1 : Math.max(0, (item.likesCount || 1) - 1)
+          likedByMe: !liked,
+          likesCount: liked ? Math.max(0, item.likesCount - 1) : item.likesCount + 1
         };
       })
     );
   };
 
-  // Add comment
-  const addComment = (id, text, isOfficial = false) => {
-    if (!text || !text.trim()) return;
-
-    const newComment = {
-      id: `comm-${Date.now()}`,
-      author: user?.name || (isOfficial ? 'Nagar Nigam Officer' : 'Citizen'),
-      isOfficial: isOfficial || isAdmin,
-      text: text.trim(),
-      timestamp: new Date().toISOString()
-    };
-
+  // Add Comment to a complaint
+  const addComment = (id, text) => {
+    if (!text.trim()) return;
     setComplaints((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
+        const newComment = {
+          id: `c-${Date.now()}`,
+          author: user?.name || 'Citizen User',
+          text: text.trim(),
+          timestamp: new Date().toISOString()
+        };
         return {
           ...item,
-          comments: [...(item.comments || []), newComment]
+          comments: [...item.comments, newComment]
         };
       })
     );
   };
 
-  // Reset to sample initial data
+  // Reset to sample Pune complaints
   const resetToSampleData = () => {
     setComplaints(INITIAL_COMPLAINTS);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_COMPLAINTS));
   };
 
-  // Helper stats
-  const total = complaints.length;
-  const pending = complaints.filter((c) => c.status === 'Pending').length;
-  const inProgress = complaints.filter((c) => c.status === 'In Progress').length;
-  const resolved = complaints.filter((c) => c.status === 'Resolved').length;
-  const rejected = complaints.filter((c) => c.status === 'Rejected').length;
-  const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0;
+  // Stats calculation
+  const stats = {
+    total: complaints.length,
+    pending: complaints.filter((c) => c.status === 'Pending').length,
+    inProgress: complaints.filter((c) => c.status === 'In Progress').length,
+    resolved: complaints.filter((c) => c.status === 'Resolved').length,
+    rejected: complaints.filter((c) => c.status === 'Rejected').length,
+    resolutionRate: complaints.length > 0 ? Math.round((complaints.filter((c) => c.status === 'Resolved').length / complaints.length) * 100) : 0
+  };
 
-  // Escalated: complaints marked High urgency or unresolved for > 2 days
   const escalatedComplaints = complaints.filter(
-    (c) => (c.status === 'Pending' || c.status === 'In Progress') && (c.urgency === 'High' || c.id === 'NC-2026-0814' || c.id === 'NC-2026-0835')
+    (c) => c.status !== 'Resolved' && (c.urgency === 'High' || c.status === 'Pending')
   );
 
   return (
     <ComplaintContext.Provider
       value={{
         complaints,
+        stats,
+        escalatedComplaints,
         addComplaint,
         updateComplaintStatus,
         assignDepartment,
         toggleLike,
         addComment,
-        resetToSampleData,
-        stats: {
-          total,
-          pending,
-          inProgress,
-          resolved,
-          rejected,
-          resolutionRate,
-          escalatedCount: escalatedComplaints.length
-        },
-        escalatedComplaints
+        resetToSampleData
       }}
     >
       {children}

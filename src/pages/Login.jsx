@@ -7,271 +7,326 @@ import {
   ArrowRight, 
   ShieldCheck, 
   User, 
-  AlertCircle, 
   CheckCircle2, 
   Sparkles,
-  Database
+  MapPin,
+  Clock,
+  Users,
+  Eye,
+  EyeOff,
+  Briefcase
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import './Login.css';
 
 export default function Login() {
-  const { loginWithSupabase, loginAsCitizen, loginAsAdmin, isSupabaseConfigured } = useAuth();
+  const { loginDemo, loginAsCitizen, loginAsAdmin } = useAuth();
   const navigate = useNavigate();
 
-  // Role selector: 'citizen' or 'admin'
-  const [targetRole, setTargetRole] = useState('citizen');
-  const [email, setEmail] = useState('');
+  // Mode: 'citizen' or 'officer'
+  const [activeTab, setActiveTab] = useState('citizen');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [employeeId, setEmployeeId] = useState('');
-
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [forgotModal, setForgotModal] = useState(false);
+  const [forgotSuccess, setForgotSuccess] = useState(false);
 
-  // 1-Click Demo Citizen
-  const handleDemoCitizen = () => {
-    loginAsCitizen();
-    setSuccessMsg('Logged in as Citizen: Rajesh Sharma');
-    setTimeout(() => navigate('/'), 600);
-  };
-
-  // 1-Click Demo Admin
-  const handleDemoAdmin = () => {
-    loginAsAdmin();
-    setSuccessMsg('Logged in as Nagar Nigam Officer: Er. Vivek Verma');
-    setTimeout(() => navigate('/admin'), 600);
-  };
-
-  // Handle Form Submit
-  const handleLoginSubmit = async (e) => {
+  // Form submission: Accepts any input or blank input!
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setErrorMsg('');
-    setSuccessMsg('');
-
-    if (!email || !password) {
-      setErrorMsg('Please enter both email and password.');
-      return;
-    }
-
     setLoading(true);
 
-    try {
-      const { data, error } = await loginWithSupabase(email, password);
+    setTimeout(() => {
+      const res = loginDemo(activeTab === 'officer' ? 'admin' : 'citizen', {
+        identifier: identifier.trim(),
+        email: identifier.trim(),
+        employeeId: identifier.trim()
+      });
 
-      if (error) {
-        setErrorMsg(error.message || 'Login failed. Please check your credentials.');
-        setLoading(false);
-        return;
-      }
-
-      setSuccessMsg('Login successful! Redirecting...');
-      setTimeout(() => {
-        if (targetRole === 'admin' || email.toLowerCase().includes('admin') || email.toLowerCase().includes('nagarnigam.gov')) {
-          navigate('/admin');
-        } else {
-          navigate('/');
-        }
-      }, 700);
-    } catch (err) {
-      setErrorMsg(err.message || 'An error occurred during authentication.');
       setLoading(false);
-    }
+      if (res.role === 'admin') {
+        navigate('/admin');
+      } else {
+        navigate('/dashboard');
+      }
+    }, 400);
+  };
+
+  // Quick 1-click citizen login
+  const handleQuickCitizen = () => {
+    loginAsCitizen();
+    navigate('/dashboard');
+  };
+
+  // Quick 1-click officer login
+  const handleQuickOfficer = () => {
+    loginAsAdmin();
+    navigate('/admin');
   };
 
   return (
-    <div className="login-page">
-      <div className="container login-container-grid">
-        {/* Left Branding & Highlights */}
-        <div className="login-brand-panel">
-          <div className="login-crest-box">
-            <Building2 size={38} className="login-crest-icon" />
+    <div className="login-page-container">
+      {/* Left Column: Brand & Civic Showcase */}
+      <div className="login-brand-side">
+        <div className="brand-overlay-content">
+          <div className="brand-header-badge">
+            <Building2 className="badge-icon" size={18} />
+            <span>Government of Maharashtra • Pune Municipal Corporation</span>
           </div>
 
-          <span className="login-gov-tag">MUNICIPAL SERVICES PORTAL</span>
-          <h1 className="login-heading">Welcome Back to NagarConnect</h1>
-          <p className="login-lead-text">
-            Log in to monitor the live status of your reported civic grievances, communicate with field engineers, and track municipal work orders.
+          <div className="brand-title-group">
+            <h1 className="brand-app-name">NagarConnect</h1>
+            <p className="brand-tagline">
+              Official Civic Complaint Redressal & Citizen Engagement Portal
+            </p>
+          </div>
+
+          <p className="brand-description">
+            Report local infrastructure issues directly to Pune Municipal Corporation engineers. 
+            Track real-time field repairs, view verified resolution photos, and collaborate for a cleaner, smarter Pune.
           </p>
 
-          {/* Supabase Status Pill */}
-          <div className={`supabase-indicator ${isSupabaseConfigured ? 'connected' : 'demo-mode'}`}>
-            <Database size={16} />
-            <div>
-              <strong>{isSupabaseConfigured ? 'Supabase Authentication Connected' : 'Demo State Authentication Active'}</strong>
-              <span>
-                {isSupabaseConfigured 
-                  ? 'Real-time database and secure cloud session enabled' 
-                  : 'Add VITE_SUPABASE_URL in .env to connect your free Supabase cloud instance'}
-              </span>
+          {/* Civic Highlights Grid */}
+          <div className="brand-stats-grid">
+            <div className="stat-pill">
+              <div className="stat-pill-icon"><CheckCircle2 size={20} /></div>
+              <div className="stat-pill-text">
+                <strong>94.2%</strong>
+                <span>Resolution Rate</span>
+              </div>
+            </div>
+
+            <div className="stat-pill">
+              <div className="stat-pill-icon"><Clock size={20} /></div>
+              <div className="stat-pill-text">
+                <strong>48 Hours</strong>
+                <span>SLA Action Target</span>
+              </div>
+            </div>
+
+            <div className="stat-pill">
+              <div className="stat-pill-icon"><MapPin size={20} /></div>
+              <div className="stat-pill-text">
+                <strong>15 Zones</strong>
+                <span>Pune Jurisdiction</span>
+              </div>
+            </div>
+
+            <div className="stat-pill">
+              <div className="stat-pill-icon"><Users size={20} /></div>
+              <div className="stat-pill-text">
+                <strong>50,000+</strong>
+                <span>Active Citizens</span>
+              </div>
             </div>
           </div>
 
-          {/* Quick Demo Login Box */}
-          <div className="login-demo-box card">
-            <div className="ldb-head">
-              <Sparkles size={16} className="text-amber" />
-              <strong>Quick 1-Click Evaluation Login:</strong>
+          {/* Key Portal Features */}
+          <div className="portal-features">
+            <div className="feature-item">
+              <Sparkles size={16} className="feature-icon" />
+              <span>Automatic ward routing & priority grievance tracking</span>
             </div>
-            <p className="ldb-sub">Click either button to authenticate instantly with zero typing:</p>
-            <div className="ldb-buttons">
-              <button 
-                type="button" 
-                className="btn btn-primary btn-sm"
-                onClick={handleDemoCitizen}
-              >
-                <User size={14} />
-                <span>Demo as Citizen (Rajesh)</span>
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-secondary btn-sm"
-                onClick={handleDemoAdmin}
-              >
-                <ShieldCheck size={14} />
-                <span>Demo as Admin (Er. Verma)</span>
-              </button>
+            <div className="feature-item">
+              <ShieldCheck size={16} className="feature-icon" />
+              <span>Mandatory photographic proof from field officers on resolution</span>
+            </div>
+            <div className="feature-item">
+              <MapPin size={16} className="feature-icon" />
+              <span>Interactive Pune ward map with real-time status heatmaps</span>
             </div>
           </div>
-        </div>
 
-        {/* Right Login Card */}
-        <div className="login-card-wrapper">
-          <div className="login-card card">
-            {/* Role Switcher Tabs */}
-            <div className="login-role-tabs">
-              <button
-                type="button"
-                className={`role-tab-btn ${targetRole === 'citizen' ? 'active' : ''}`}
-                onClick={() => {
-                  setTargetRole('citizen');
-                  setErrorMsg('');
-                }}
-              >
-                <User size={15} />
-                <span>Citizen Login</span>
-              </button>
-              <button
-                type="button"
-                className={`role-tab-btn ${targetRole === 'admin' ? 'active admin' : ''}`}
-                onClick={() => {
-                  setTargetRole('admin');
-                  setErrorMsg('');
-                }}
-              >
-                <ShieldCheck size={15} />
-                <span>Nagar Nigam Officer</span>
-              </button>
-            </div>
-
-            {/* Error Message */}
-            {errorMsg && (
-              <div className="login-alert error fade-in">
-                <AlertCircle size={17} />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            {/* Success Message */}
-            {successMsg && (
-              <div className="login-alert success fade-in">
-                <CheckCircle2 size={17} />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            {/* Main Form */}
-            <form onSubmit={handleLoginSubmit} className="login-form">
-              <div className="form-head">
-                <h2>{targetRole === 'admin' ? 'Municipal Officer Login' : 'Citizen Account Login'}</h2>
-                <p>
-                  {targetRole === 'admin' 
-                    ? 'Enter your municipal government credentials' 
-                    : 'Access your submitted tickets and local ward feed'}
-                </p>
-              </div>
-
-              {/* If Admin, show Employee ID option */}
-              {targetRole === 'admin' && (
-                <div className="lform-group">
-                  <label className="lform-label">Municipal Employee ID (Optional)</label>
-                  <div className="linput-wrap">
-                    <ShieldCheck size={16} className="linput-icon" />
-                    <input
-                      type="text"
-                      placeholder="e.g. NN-EMP-4089"
-                      value={employeeId}
-                      onChange={(e) => setEmployeeId(e.target.value)}
-                      className="lform-input"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Email */}
-              <div className="lform-group">
-                <label className="lform-label">
-                  {targetRole === 'admin' ? 'Official Gov Email' : 'Email Address'}
-                </label>
-                <div className="linput-wrap">
-                  <Mail size={16} className="linput-icon" />
-                  <input
-                    type="email"
-                    placeholder={targetRole === 'admin' ? 'vivek.verma@nagarnigam.gov.in' : 'rajesh.sharma@example.com'}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="lform-input"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="lform-group">
-                <div className="label-with-link">
-                  <label className="lform-label">Password</label>
-                  <span className="demo-pass-hint">Demo Mode: any password works</span>
-                </div>
-                <div className="linput-wrap">
-                  <Lock size={16} className="linput-icon" />
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="lform-input"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <button 
-                type="submit" 
-                className="btn btn-primary btn-lg login-submit-btn"
-                disabled={loading}
-              >
-                {loading ? (
-                  <span>Authenticating...</span>
-                ) : (
-                  <>
-                    <span>Sign In to {targetRole === 'admin' ? 'Officer Portal' : 'Citizen Account'}</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-
-              {/* Footer Switch to Sign Up */}
-              <div className="login-card-footer">
-                <span>New to NagarConnect?</span>
-                <Link to="/signup" className="signup-link">
-                  Create a Citizen Account →
-                </Link>
-              </div>
-            </form>
+          {/* Footer note */}
+          <div className="brand-footer-note">
+            <span>© 2026 Pune Municipal Corporation (PMC). All rights reserved.</span>
           </div>
         </div>
       </div>
+
+      {/* Right Column: Clean Authentication Box */}
+      <div className="login-form-side">
+        <div className="login-card-wrapper">
+          <div className="login-card-header">
+            <div className="mobile-brand-logo">
+              <Building2 size={28} color="#2563EB" />
+              <div>
+                <h2>NagarConnect</h2>
+                <small>Pune Municipal Corporation</small>
+              </div>
+            </div>
+            <h3>Welcome to Portal</h3>
+            <p>Select your user category to access the municipal dashboard.</p>
+          </div>
+
+          {/* Role Switcher Tabs */}
+          <div className="role-switch-container">
+            <button
+              type="button"
+              className={`role-tab ${activeTab === 'citizen' ? 'active' : ''}`}
+              onClick={() => setActiveTab('citizen')}
+            >
+              <User size={18} />
+              <span>Citizen Login</span>
+            </button>
+
+            <button
+              type="button"
+              className={`role-tab ${activeTab === 'officer' ? 'active' : ''}`}
+              onClick={() => setActiveTab('officer')}
+            >
+              <Briefcase size={18} />
+              <span>Officer Login</span>
+            </button>
+          </div>
+
+          {/* Demo Note */}
+          <div className="demo-notice-banner">
+            <Sparkles size={16} />
+            <span>Demo Mode: You can enter any input or use 1-click login below.</span>
+          </div>
+
+          {/* Login Form */}
+          <form onSubmit={handleSubmit} className="login-form">
+            {activeTab === 'citizen' ? (
+              <div className="form-group">
+                <label className="form-label">Email Address or Mobile Number</label>
+                <div className="input-with-icon">
+                  <Mail className="input-icon" size={18} />
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. aditya.patil@example.com or 9822043210"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="form-group">
+                <label className="form-label">Employee ID or Official Email</label>
+                <div className="input-with-icon">
+                  <Briefcase className="input-icon" size={18} />
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder="e.g. PMC-ENG-402 or rahul.deshmukh@punecorporation.gov.in"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="form-group">
+              <div className="label-with-action">
+                <label className="form-label">Password</label>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => setForgotModal(true)}
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <div className="input-with-icon">
+                <Lock className="input-icon" size={18} />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="form-control"
+                  placeholder="Enter password (any value accepted)"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="toggle-password"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" className="btn btn-primary btn-submit" disabled={loading}>
+              {loading ? (
+                <span>Authenticating...</span>
+              ) : (
+                <>
+                  <span>{activeTab === 'citizen' ? 'Login as Citizen' : 'Login as Municipal Officer'}</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Quick 1-Click Demo Buttons */}
+          <div className="quick-demo-divider">
+            <span>OR INSTANT 1-CLICK ACCESS</span>
+          </div>
+
+          <div className="quick-demo-actions">
+            <button
+              type="button"
+              className="btn btn-outline quick-btn"
+              onClick={handleQuickCitizen}
+            >
+              <User size={16} />
+              <span>Demo Citizen (Aditya Patil)</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-outline quick-btn"
+              onClick={handleQuickOfficer}
+            >
+              <ShieldCheck size={16} />
+              <span>Demo Officer (Er. Deshmukh)</span>
+            </button>
+          </div>
+
+          {/* Signup Link */}
+          {activeTab === 'citizen' && (
+            <div className="login-card-footer">
+              <span>New citizen in Pune? </span>
+              <Link to="/signup" className="signup-link">
+                Create Citizen Account
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Forgot Password Modal */}
+      {forgotModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h4>Reset Account Password</h4>
+            <p>Enter your registered Pune mobile number or email address to receive an OTP.</p>
+            {forgotSuccess ? (
+              <div className="alert-success-box">
+                <CheckCircle2 size={20} />
+                <span>Demo OTP sent to your contact. Use password <strong>demo123</strong> to sign in.</span>
+              </div>
+            ) : (
+              <div className="form-group" style={{ marginTop: '1rem' }}>
+                <input type="text" className="form-control" placeholder="Enter email or mobile" defaultValue="aditya.patil@example.com" />
+              </div>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-light" onClick={() => { setForgotModal(false); setForgotSuccess(false); }}>
+                Close
+              </button>
+              {!forgotSuccess && (
+                <button type="button" className="btn btn-primary" onClick={() => setForgotSuccess(true)}>
+                  Send OTP
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

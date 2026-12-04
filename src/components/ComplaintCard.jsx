@@ -36,13 +36,13 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
   const handleCommentSubmit = (e) => {
     e.preventDefault();
     if (!commentText.trim()) return;
-    addComment(complaint.id, commentText, isAdmin);
+    addComment(complaint.id, commentText);
     setCommentText('');
     setShowComments(true);
   };
 
   const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.origin + `/#${complaint.id}`);
+    navigator.clipboard?.writeText(window.location.origin + `/feed#${complaint.id}`);
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 2200);
   };
@@ -143,7 +143,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
             <div className="resolution-header">
               <div className="res-title-side">
                 <ShieldCheck size={18} className="shield-green" />
-                <strong>Nagar Nigam Official Resolution</strong>
+                <strong>Pune Municipal Corporation Official Resolution</strong>
               </div>
               <span className="verified-badge">Action Verified</span>
             </div>
@@ -159,7 +159,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
               <span className="dept-tag">{complaint.department}</span>
             </div>
 
-            {/* Resolution Photo / Before-After */}
+            {/* Resolution Photo */}
             {complaint.resolutionPhoto && (
               <div className="resolution-evidence">
                 <span className="evidence-title">Resolution Verification Photo:</span>
@@ -173,7 +173,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
                     className="resolution-thumbnail"
                   />
                   <div className="thumbnail-badge">
-                    <CheckCircle2 size={13} /> After Repair
+                    <CheckCircle2 size={13} /> After Repair Proof
                   </div>
                 </div>
               </div>
@@ -186,7 +186,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
           <div className="in-progress-remarks-box">
             <div className="ip-header">
               <ShieldCheck size={15} />
-              <span>Department Official Note:</span>
+              <span>PMC Department Official Note:</span>
             </div>
             <p className="ip-text">{complaint.officialRemarks}</p>
           </div>
@@ -251,7 +251,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
                       {comm.author}
                       {comm.isOfficial && (
                         <span className="official-tag">
-                          <ShieldCheck size={11} /> Official Nagar Nigam Response
+                          <ShieldCheck size={11} /> Official PMC Response
                         </span>
                       )}
                     </span>
@@ -274,7 +274,7 @@ export default function ComplaintCard({ complaint, onSelectOnMap }) {
           <form className="comment-input-form" onSubmit={handleCommentSubmit}>
             <input 
               type="text" 
-              placeholder={isAdmin ? "Add official officer response..." : "Write a comment or ground update..."}
+              placeholder={isAdmin ? "Add official PMC officer response..." : "Write a comment or ground update..."}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               className="comment-text-input"
