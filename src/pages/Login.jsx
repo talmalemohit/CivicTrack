@@ -76,7 +76,7 @@ export default function Login() {
           </div>
 
           <div className="brand-title-group">
-            <h1 className="brand-app-name">NagarConnect</h1>
+            <h1 className="brand-app-name">Civictrack</h1>
             <p className="brand-tagline">
               Official Civic Complaint Redressal & Citizen Engagement Portal
             </p>
@@ -152,7 +152,7 @@ export default function Login() {
             <div className="mobile-brand-logo">
               <Building2 size={28} color="#2563EB" />
               <div>
-                <h2>NagarConnect</h2>
+                <h2>Civictrack</h2>
                 <small>Pune Municipal Corporation</small>
               </div>
             </div>
@@ -181,12 +181,7 @@ export default function Login() {
             </button>
           </div>
 
-          {/* Demo Note */}
-          <div className="demo-notice-banner">
-            <Sparkles size={16} />
-            <span>Demo Mode: You can enter any input or use 1-click login below.</span>
-          </div>
-
+          
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="login-form">
             {activeTab === 'citizen' ? (
@@ -263,7 +258,7 @@ export default function Login() {
 
           {/* Quick 1-Click Demo Buttons */}
           <div className="quick-demo-divider">
-            <span>OR INSTANT 1-CLICK ACCESS</span>
+            <span>for anonymous access</span>
           </div>
 
           <div className="quick-demo-actions">
@@ -273,7 +268,7 @@ export default function Login() {
               onClick={handleQuickCitizen}
             >
               <User size={16} />
-              <span>Demo Citizen (Aditya Patil)</span>
+              <span>for anonymous Citizen (Mohit Talamle)</span>
             </button>
 
             <button
@@ -282,7 +277,7 @@ export default function Login() {
               onClick={handleQuickOfficer}
             >
               <ShieldCheck size={16} />
-              <span>Demo Officer (Er. Deshmukh)</span>
+              <span> Officer (admin)</span>
             </button>
           </div>
 
@@ -307,7 +302,7 @@ export default function Login() {
             {forgotSuccess ? (
               <div className="alert-success-box">
                 <CheckCircle2 size={20} />
-                <span>Demo OTP sent to your contact. Use password <strong>demo123</strong> to sign in.</span>
+                <span> OTP sent to your contact or email. Use strong  password <strong>*******</strong> to sign in.</span>
               </div>
             ) : (
               <div className="form-group" style={{ marginTop: '1rem' }}>

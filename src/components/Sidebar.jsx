@@ -112,7 +112,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed, setColla
             </div>
             {!collapsed && (
               <div className="brand-text-block">
-                <span className="brand-name">NagarConnect</span>
+                <span className="brand-name">Civictrack</span>
                 <span className="brand-sub">Pune Municipal Corp</span>
               </div>
             )}

@@ -31,7 +31,7 @@ export default function MainLayout({ children }) {
     if (path === '/admin') return { title: 'Municipal Officer Dashboard', breadcrumb: 'PMC Operations / Zonal Administration' };
     if (path === '/notifications') return { title: 'Notifications & Alerts', breadcrumb: 'Pune Portal / Civic Updates' };
     if (path === '/profile') return { title: 'Citizen Profile & Settings', breadcrumb: 'Pune Portal / Account' };
-    return { title: 'NagarConnect Portal', breadcrumb: 'Pune Municipal Corporation' };
+    return { title: 'Civictrack Portal', breadcrumb: 'Pune Municipal Corporation' };
   };
 
   const pageInfo = getPageInfo();

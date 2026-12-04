@@ -30,7 +30,7 @@ function ProtectedRoute({ children }) {
         fontSize: '1.1rem',
         fontWeight: 600
       }}>
-        Loading NagarConnect Portal...
+        Loading Civictrack Portal...
       </div>
     );
   }
