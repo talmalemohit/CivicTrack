@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_COMPLAINTS } from '../data/initialComplaints';
 import { CATEGORIES } from '../data/categories';
@@ -36,6 +37,21 @@ export function ComplaintProvider({ children }) {
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const newId = `PMC-2026-${randomNum}`;
 
+    // Safely store actual coordinates without fake default locations
+    const latitude =
+      formData.lat !== null &&
+      formData.lat !== undefined &&
+      formData.lat !== ''
+        ? Number(formData.lat)
+        : null;
+
+    const longitude =
+      formData.lng !== null &&
+      formData.lng !== undefined &&
+      formData.lng !== ''
+        ? Number(formData.lng)
+        : null;
+
     const newComplaint = {
       id: newId,
       title: formData.title,
@@ -47,8 +63,11 @@ export function ComplaintProvider({ children }) {
       location: formData.location || `${formData.locality || 'Baner'}, Pune, Maharashtra`,
       locality: formData.locality || 'Baner',
       wardId: formData.wardId || 'ward-baner',
-      lat: formData.lat || 18.5204,
-      lng: formData.lng || 73.8567,
+
+      // Actual GPS or manually selected map coordinates
+      lat: Number.isFinite(latitude) ? latitude : null,
+      lng: Number.isFinite(longitude) ? longitude : null,
+
       status: 'Pending',
       urgency: formData.urgency || 'Medium',
       createdAt: new Date().toISOString(),

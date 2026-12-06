@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { CATEGORIES, WARDS, PUNE_LOCALITIES } from '../data/categories';
 import './Home.css';
 
+
 export default function Home() {
   const { complaints, stats, resetToSampleData } = useComplaints();
   const { user, isAdmin } = useAuth();

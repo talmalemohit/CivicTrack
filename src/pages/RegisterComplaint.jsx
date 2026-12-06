@@ -1,29 +1,32 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { 
-  PlusCircle, 
-  MapPin, 
-  Upload, 
-  CheckCircle2, 
-  AlertCircle, 
-  Crosshair, 
-  Camera, 
-  ArrowRight, 
-  FileText, 
-  ShieldCheck,
-  Building2,
-  Clock,
-  Info
+
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  PlusCircle,
+  MapPin,
+  Upload,
+  CheckCircle2,
+  Crosshair,
+  ArrowRight,
+  Building2
 } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  useMap,
+  useMapEvents
+} from 'react-leaflet';
+
 import L from 'leaflet';
+
 import { useComplaints } from '../context/ComplaintContext';
-import { useAuth } from '../context/AuthContext';
 import { CATEGORIES, WARDS, PUNE_LOCALITIES } from '../data/categories';
 import { DEMO_PRESET_IMAGES } from '../data/initialComplaints';
 import './RegisterComplaint.css';
 
-// Custom Marker Icon for Leaflet
+// Custom Marker Icon
 const createPinIcon = (color = '#2563EB') => {
   return L.divIcon({
     className: 'custom-map-pin',
@@ -45,6 +48,22 @@ const createPinIcon = (color = '#2563EB') => {
   });
 };
 
+// Automatically move map when GPS/location changes
+function MapViewUpdater({ center }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (center && Number.isFinite(center[0]) && Number.isFinite(center[1])) {
+      map.flyTo(center, 16, {
+        duration: 1
+      });
+    }
+  }, [center, map]);
+
+  return null;
+}
+
+// Map click handler and location marker
 function LocationPickerMap({ position, onPositionChange }) {
   useMapEvents({
     click(e) {
@@ -52,13 +71,13 @@ function LocationPickerMap({ position, onPositionChange }) {
     }
   });
 
-  return position ? <Marker position={position} icon={createPinIcon('#2563EB')} /> : null;
+  return position ? (
+    <Marker position={position} icon={createPinIcon('#2563EB')} />
+  ) : null;
 }
 
 export default function RegisterComplaint() {
   const { addComplaint } = useComplaints();
-  const { user } = useAuth();
-  const navigate = useNavigate();
 
   // Form Fields
   const [title, setTitle] = useState('');
@@ -69,80 +88,151 @@ export default function RegisterComplaint() {
   const [wardId, setWardId] = useState('ward-baner');
   const [exactLocation, setExactLocation] = useState('');
   const [urgency, setUrgency] = useState('Medium');
+
   const [imageUrl, setImageUrl] = useState(DEMO_PRESET_IMAGES[0].url);
   const [customImagePreview, setCustomImagePreview] = useState(null);
 
-  // Pune Coordinates (Default: Baner, Pune)
-  const [lat, setLat] = useState(18.5590);
-  const [lng, setLng] = useState(73.7868);
+  // Actual GPS coordinates - initially unavailable
+  const [lat, setLat] = useState(null);
+  const [lng, setLng] = useState(null);
+
+  // Map display center (not treated as actual GPS coordinates)
+  const [mapCenter, setMapCenter] = useState([18.5590, 73.7868]);
+
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
   const [geoLocating, setGeoLocating] = useState(false);
-  const [geoMsg, setGeoMsg] = useState('Map marker positioned in Baner, Pune.');
+  const [geoMsg, setGeoMsg] = useState('Requesting your current GPS location...');
 
   // Validation & Modal
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedComplaint, setSubmittedComplaint] = useState(null);
 
-  // When locality changes, auto-align ward & map
-  const handleLocalityChange = (e) => {
-    const newLoc = e.target.value;
-    setLocality(newLoc);
-
-    // Find matching ward
-    const matchedWard = WARDS.find((w) => w.locality === newLoc);
-    if (matchedWard) {
-      setWardId(matchedWard.id);
-      if (matchedWard.lat && matchedWard.lng) {
-        setLat(matchedWard.lat);
-        setLng(matchedWard.lng);
-        setGeoMsg(`Coordinates centered on ${matchedWard.name}`);
-      }
-    }
-  };
-
-  const handleMapPositionChange = (newLat, newLng) => {
-    setLat(Number(newLat.toFixed(5)));
-    setLng(Number(newLng.toFixed(5)));
-    setGeoMsg(`Pin placed at: ${newLat.toFixed(4)}, ${newLng.toFixed(4)}`);
-  };
-
   // Browser Geolocation
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setGeoMsg('Geolocation not supported by browser. Using default Pune coordinates.');
+      setGeoMsg('Geolocation is not supported by this browser.');
       return;
     }
+
     setGeoLocating(true);
-    setGeoMsg('Acquiring high-accuracy GPS coordinates...');
+    setGeoMsg('Acquiring your current GPS location...');
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const curLat = Number(pos.coords.latitude.toFixed(5));
-        const curLng = Number(pos.coords.longitude.toFixed(5));
+        const curLat = Number(pos.coords.latitude.toFixed(6));
+        const curLng = Number(pos.coords.longitude.toFixed(6));
+
         setLat(curLat);
         setLng(curLng);
+        setMapCenter([curLat, curLng]);
+        setLocationConfirmed(true);
         setGeoLocating(false);
-        setGeoMsg(`GPS Acquired: ${curLat}, ${curLng}`);
+
+        setErrors((prev) => ({
+          ...prev,
+          location: ''
+        }));
+
+        setGeoMsg(
+          `GPS acquired successfully: ${curLat}, ${curLng} (Accuracy: approximately ${Math.round(pos.coords.accuracy)} metres)`
+        );
       },
       (err) => {
         setGeoLocating(false);
-        setGeoMsg('GPS permission denied. Using central Pune coordinates.');
-        setLat(18.5204);
-        setLng(73.8567);
+
+        if (err.code === 1) {
+          setGeoMsg('Location permission denied. Allow location access in your browser.');
+        } else if (err.code === 2) {
+          setGeoMsg('Your current location is unavailable. Please try again or select a map location manually.');
+        } else if (err.code === 3) {
+          setGeoMsg('GPS request timed out. Please try again.');
+        } else {
+          setGeoMsg('Unable to get GPS location. Please try again.');
+        }
       },
-      { timeout: 8000 }
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  };
+
+  // Automatically capture GPS when page loads
+  useEffect(() => {
+    handleUseCurrentLocation();
+  }, []);
+
+  // When locality changes, update map view and reset confirmed location
+  const handleLocalityChange = (e) => {
+    const newLoc = e.target.value;
+
+    setLocality(newLoc);
+
+    const matchedWard = WARDS.find((w) => w.locality === newLoc);
+
+    if (matchedWard) {
+      setWardId(matchedWard.id);
+
+      if (
+        Number.isFinite(Number(matchedWard.lat)) &&
+        Number.isFinite(Number(matchedWard.lng))
+      ) {
+        setMapCenter([
+          Number(matchedWard.lat),
+          Number(matchedWard.lng)
+        ]);
+      }
+    }
+
+    // Ward coordinates are approximate map centers, not GPS coordinates
+    setLat(null);
+    setLng(null);
+    setLocationConfirmed(false);
+
+    setErrors((prev) => ({
+      ...prev,
+      location: ''
+    }));
+
+    setGeoMsg(
+      `Map moved to ${newLoc}. Capture GPS or manually select the exact complaint location.`
+    );
+  };
+
+  // Manual map location selection
+  const handleMapPositionChange = (newLat, newLng) => {
+    const selectedLat = Number(newLat.toFixed(6));
+    const selectedLng = Number(newLng.toFixed(6));
+
+    setLat(selectedLat);
+    setLng(selectedLng);
+    setMapCenter([selectedLat, selectedLng]);
+    setLocationConfirmed(true);
+
+    setErrors((prev) => ({
+      ...prev,
+      location: ''
+    }));
+
+    setGeoMsg(
+      `Location manually selected: ${selectedLat}, ${selectedLng}`
     );
   };
 
   // Image Upload handler
   const handleImageFileChange = (e) => {
     const file = e.target.files[0];
+
     if (file) {
       const reader = new FileReader();
+
       reader.onloadend = () => {
         setCustomImagePreview(reader.result);
         setImageUrl(reader.result);
       };
+
       reader.readAsDataURL(file);
     }
   };
@@ -150,14 +240,34 @@ export default function RegisterComplaint() {
   // Form Submission
   const handleSubmit = (e) => {
     e.preventDefault();
+
     const newErrors = {};
 
-    if (!title.trim()) newErrors.title = 'Please enter a clear complaint title.';
-    if (!description.trim() || description.length < 15) {
-      newErrors.description = 'Please provide detailed description (at least 15 characters).';
+    if (!title.trim()) {
+      newErrors.title = 'Please enter a clear complaint title.';
     }
+
+    if (!description.trim() || description.length < 15) {
+      newErrors.description =
+        'Please provide detailed description (at least 15 characters).';
+    }
+
     if (!exactLocation.trim()) {
-      newErrors.exactLocation = 'Please enter landmark or street address in Pune.';
+      newErrors.exactLocation =
+        'Please enter landmark or street address in Pune.';
+    }
+
+    if (
+      !locationConfirmed ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng)
+    ) {
+      newErrors.location =
+        'Please capture your GPS location or manually select the exact location on the map.';
+    }
+
+    if (geoLocating) {
+      newErrors.location = 'Please wait until GPS location is acquired.';
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -179,7 +289,9 @@ export default function RegisterComplaint() {
         location: `${exactLocation.trim()}, ${locality}, Pune`,
         locality,
         wardId,
-        wardName: selectedWardObj ? selectedWardObj.name : 'Ward 14 – Baner',
+        wardName: selectedWardObj
+          ? selectedWardObj.name
+          : 'Ward 14 – Baner',
         lat,
         lng,
         urgency,
@@ -193,13 +305,16 @@ export default function RegisterComplaint() {
 
   return (
     <div className="register-complaint-page">
+
       {/* Page Header */}
       <div className="page-header">
         <div className="header-badge">
           <Building2 size={16} />
           <span>Pune Municipal Corporation Grievance Portal</span>
         </div>
+
         <h1 className="page-title">Register a Civic Complaint</h1>
+
         <p className="page-sub">
           Submit local issues directly to the respective PMC zonal engineering department.
         </p>
@@ -207,6 +322,7 @@ export default function RegisterComplaint() {
 
       {/* Main Form Card */}
       <form onSubmit={handleSubmit} className="complaint-form card">
+
         {/* Section 1: Issue Details */}
         <div className="form-section">
           <h2 className="section-title">
@@ -218,6 +334,7 @@ export default function RegisterComplaint() {
             <label className="form-label">
               Complaint Title <span className="required">*</span>
             </label>
+
             <input
               type="text"
               className={`form-control ${errors.title ? 'is-invalid' : ''}`}
@@ -225,7 +342,10 @@ export default function RegisterComplaint() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
-            {errors.title && <span className="error-text">{errors.title}</span>}
+
+            {errors.title && (
+              <span className="error-text">{errors.title}</span>
+            )}
           </div>
 
           <div className="form-grid-2">
@@ -233,6 +353,7 @@ export default function RegisterComplaint() {
               <label className="form-label">
                 Civic Category <span className="required">*</span>
               </label>
+
               <select
                 className="form-select"
                 value={category}
@@ -248,6 +369,7 @@ export default function RegisterComplaint() {
 
             <div className="form-group">
               <label className="form-label">Urgency Level</label>
+
               <div className="urgency-selector">
                 {['Low', 'Medium', 'High'].map((lvl) => (
                   <button
@@ -267,6 +389,7 @@ export default function RegisterComplaint() {
             <label className="form-label">
               Detailed Description <span className="required">*</span>
             </label>
+
             <textarea
               className={`form-textarea ${errors.description ? 'is-invalid' : ''}`}
               rows={4}
@@ -274,11 +397,14 @@ export default function RegisterComplaint() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-            {errors.description && <span className="error-text">{errors.description}</span>}
+
+            {errors.description && (
+              <span className="error-text">{errors.description}</span>
+            )}
           </div>
         </div>
 
-        {/* Section 2: Pune Location Details */}
+        {/* Section 2: Location Details */}
         <div className="form-section">
           <h2 className="section-title">
             <span className="section-number">2</span>
@@ -288,6 +414,7 @@ export default function RegisterComplaint() {
           <div className="form-grid-3">
             <div className="form-group">
               <label className="form-label">City / Jurisdiction</label>
+
               <input
                 type="text"
                 className="form-control"
@@ -298,20 +425,26 @@ export default function RegisterComplaint() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Area / Locality <span className="required">*</span></label>
+              <label className="form-label">
+                Area / Locality <span className="required">*</span>
+              </label>
+
               <select
                 className="form-select"
                 value={locality}
                 onChange={handleLocalityChange}
               >
                 {PUNE_LOCALITIES.map((loc) => (
-                  <option key={loc} value={loc}>{loc}</option>
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
                 ))}
               </select>
             </div>
 
             <div className="form-group">
               <label className="form-label">Municipal Ward</label>
+
               <select
                 className="form-select"
                 value={wardId}
@@ -330,6 +463,7 @@ export default function RegisterComplaint() {
             <label className="form-label">
               Exact Location / Landmark / Road Name <span className="required">*</span>
             </label>
+
             <input
               type="text"
               className={`form-control ${errors.exactLocation ? 'is-invalid' : ''}`}
@@ -337,16 +471,21 @@ export default function RegisterComplaint() {
               value={exactLocation}
               onChange={(e) => setExactLocation(e.target.value)}
             />
-            {errors.exactLocation && <span className="error-text">{errors.exactLocation}</span>}
+
+            {errors.exactLocation && (
+              <span className="error-text">{errors.exactLocation}</span>
+            )}
           </div>
 
           {/* Interactive Map Picker */}
           <div className="map-picker-wrapper">
+
             <div className="map-picker-header">
               <div className="map-subhead">
                 <MapPin size={16} color="#2563EB" />
-                <span>Click on Pune map to pin exact issue location</span>
+                <span>Select exact complaint location on the map</span>
               </div>
+
               <button
                 type="button"
                 className="btn btn-outline btn-sm geo-btn"
@@ -354,23 +493,38 @@ export default function RegisterComplaint() {
                 disabled={geoLocating}
               >
                 <Crosshair size={14} />
-                <span>{geoLocating ? 'Acquiring GPS...' : 'Use My GPS Location'}</span>
+                <span>
+                  {geoLocating
+                    ? 'Acquiring GPS...'
+                    : 'Use My GPS Location'}
+                </span>
               </button>
             </div>
 
             <div className="leaflet-picker-box">
               <MapContainer
-                center={[lat, lng]}
+                center={mapCenter}
                 zoom={14}
                 scrollWheelZoom={false}
-                style={{ height: '260px', width: '100%', borderRadius: 'var(--radius-md)' }}
+                style={{
+                  height: '260px',
+                  width: '100%',
+                  borderRadius: 'var(--radius-md)'
+                }}
               >
                 <TileLayer
                   attribution='&copy; OpenStreetMap contributors'
                   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
+
+                <MapViewUpdater center={mapCenter} />
+
                 <LocationPickerMap
-                  position={[lat, lng]}
+                  position={
+                    locationConfirmed && lat !== null && lng !== null
+                      ? [lat, lng]
+                      : null
+                  }
                   onPositionChange={handleMapPositionChange}
                 />
               </MapContainer>
@@ -379,6 +533,11 @@ export default function RegisterComplaint() {
             <div className="geo-status-indicator">
               <span>{geoMsg}</span>
             </div>
+
+            {errors.location && (
+              <span className="error-text">{errors.location}</span>
+            )}
+
           </div>
         </div>
 
@@ -400,7 +559,7 @@ export default function RegisterComplaint() {
             </div>
 
             <div className="photo-options-side">
-              {/* File upload input */}
+
               <div className="file-upload-dropzone">
                 <input
                   type="file"
@@ -409,16 +568,22 @@ export default function RegisterComplaint() {
                   onChange={handleImageFileChange}
                   className="file-hidden-input"
                 />
-                <label htmlFor="evidence-file" className="file-upload-label">
+
+                <label
+                  htmlFor="evidence-file"
+                  className="file-upload-label"
+                >
                   <Upload size={22} color="#2563EB" />
                   <span>Choose Photo from Device</span>
                   <small>PNG, JPG, WebP up to 10MB</small>
                 </label>
               </div>
 
-              {/* Or select a sample photo for quick demo */}
               <div className="sample-presets-block">
-                <span className="presets-label">Or select a realistic demo photo:</span>
+                <span className="presets-label">
+                  Or select a realistic demo photo:
+                </span>
+
                 <div className="presets-grid">
                   {DEMO_PRESET_IMAGES.map((preset) => (
                     <button
@@ -436,6 +601,7 @@ export default function RegisterComplaint() {
                   ))}
                 </div>
               </div>
+
             </div>
           </div>
         </div>
@@ -445,7 +611,7 @@ export default function RegisterComplaint() {
           <button
             type="submit"
             className="btn btn-primary btn-lg submit-complaint-btn"
-            disabled={isSubmitting}
+            disabled={isSubmitting || geoLocating}
           >
             {isSubmitting ? (
               <span>Registering Grievance...</span>
@@ -456,21 +622,27 @@ export default function RegisterComplaint() {
               </>
             )}
           </button>
+
           <span className="submit-note">
             Complaints are logged under the Maharashtra Right to Public Services Act with 48hr SLA.
           </span>
         </div>
+
       </form>
 
-      {/* Confirmation Modal upon Successful Submission */}
+      {/* Confirmation Modal */}
       {submittedComplaint && (
         <div className="modal-backdrop">
           <div className="success-modal-card card">
+
             <div className="success-icon-badge">
               <CheckCircle2 size={40} color="#10B981" />
             </div>
 
-            <h3 className="success-modal-title">Complaint Successfully Registered!</h3>
+            <h3 className="success-modal-title">
+              Complaint Successfully Registered!
+            </h3>
+
             <p className="success-modal-desc">
               Your grievance has been officially lodged with Pune Municipal Corporation.
             </p>
@@ -480,21 +652,27 @@ export default function RegisterComplaint() {
                 <span className="lbl">Complaint Token ID:</span>
                 <strong>{submittedComplaint.id}</strong>
               </div>
+
               <div className="ticket-row">
                 <span>Category:</span>
                 <strong>{submittedComplaint.categoryLabel}</strong>
               </div>
+
               <div className="ticket-row">
                 <span>Assigned Department:</span>
                 <strong>{submittedComplaint.department}</strong>
               </div>
+
               <div className="ticket-row">
                 <span>Location:</span>
                 <strong>{submittedComplaint.location}</strong>
               </div>
+
               <div className="ticket-row">
                 <span>SLA Response Timer:</span>
-                <strong style={{ color: '#059669' }}>48 Hours Maximum</strong>
+                <strong style={{ color: '#059669' }}>
+                  48 Hours Maximum
+                </strong>
               </div>
             </div>
 
@@ -503,13 +681,16 @@ export default function RegisterComplaint() {
                 <span>Track in My Complaints</span>
                 <ArrowRight size={16} />
               </Link>
+
               <Link to="/feed" className="btn btn-outline">
                 <span>View Public Feed</span>
               </Link>
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   );
 }

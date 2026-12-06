@@ -13,7 +13,7 @@ import Profile from './pages/Profile';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import { useAuth } from './context/AuthContext';
-import { supabase } from './supabase/supabase';
+import { supabase } from "../supabase/supabase";
 
 // Route Guard to protect dashboard routes from unauthorized access
 function ProtectedRoute({ children }) {

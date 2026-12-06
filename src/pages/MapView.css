@@ -365,3 +365,77 @@
     max-height: none;
   }
 }
+
+/* =========================================
+   GPS CURRENT LOCATION CONTROLS
+========================================= */
+
+.leaflet-fullscreen-container {
+  position: relative;
+}
+
+.map-gps-control {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  z-index: 1000;
+}
+
+.map-gps-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  background: #ffffff;
+  color: #1e40af;
+  border: 1px solid #dbeafe;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.18);
+  transition: all 0.2s ease;
+}
+
+.map-gps-button:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.map-gps-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.gps-error-message {
+  margin: 12px 15px;
+  padding: 11px 14px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.missing-coordinates {
+  display: block;
+  margin-top: 6px;
+  color: #b45309;
+  font-size: 11px;
+}
+
+@media (max-width: 768px) {
+  .map-gps-control {
+    top: 10px;
+    right: 10px;
+  }
+
+  .map-gps-button {
+    padding: 9px 12px;
+    font-size: 12px;
+  }
+}
+

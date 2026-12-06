@@ -1,126 +1,262 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
 
-const AuthContext = createContext();
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState
+} from 'react';
+
+import { supabase } from '../../supabase/supabase';
+
+const AuthContext = createContext(null);
 
 export const DEFAULT_CITIZEN = {
-  id: 'usr-pune-101',
-  name: 'Aditya Patil',
-  email: 'aditya.patil@example.com',
-  phone: '+91 98220-43210',
+  id: null,
+  name: '',
+  email: '',
+  phone: '',
   city: 'Pune',
-  locality: 'Baner',
-  ward: 'Ward 14 – Baner & Balewadi',
-  wardId: 'ward-baner',
-  avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-  role: 'citizen',
-  citizenSince: 'Jan 2024',
-  trustScore: '98%'
+  locality: '',
+  ward: '',
+  wardId: '',
+  avatar: '',
+  role: 'citizen'
 };
 
 export const DEFAULT_ADMIN = {
-  id: 'pmc-off-402',
-  name: 'Er. Rahul Deshmukh',
-  email: 'rahul.deshmukh@punecorporation.gov.in',
-  designation: 'Executive Engineer (Zone 3 - West Pune)',
-  department: 'Water Supply & Municipal Operations (PMC)',
-  employeeId: 'PMC-ENG-402',
-  city: 'Pune',
-  ward: 'Zone 3 (Baner / Kothrud / Aundh)',
-  avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+  ...DEFAULT_CITIZEN,
   role: 'admin'
 };
 
 export function AuthProvider({ children }) {
-  // Check if authenticated in localStorage (defaults to false for first time visitors)
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('nagarconnect_auth') === 'true';
-  });
+  const [user, setUser] = useState(null);
+  const [role, setRole] = useState('citizen');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const [role, setRole] = useState(() => {
-    return localStorage.getItem('nagarconnect_role') || 'citizen';
-  });
-
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('nagarconnect_user');
-    if (savedUser) {
-      try {
-        return JSON.parse(savedUser);
-      } catch (e) {
-        console.error('Failed to parse saved user', e);
-      }
-    }
-    const currentRole = localStorage.getItem('nagarconnect_role') || 'citizen';
-    return currentRole === 'admin' ? DEFAULT_ADMIN : DEFAULT_CITIZEN;
-  });
-
-  const [loading, setLoading] = useState(false);
-
-  // Demo Login: Accept any input or blank inputs without errors
-  const loginDemo = (selectedRole = 'citizen', credentials = {}) => {
-    const { identifier, email, employeeId, name } = credentials;
-
-    let targetRole = selectedRole;
-    const inputId = (identifier || email || employeeId || '').toLowerCase().trim();
-
-    // Auto-detect admin if email/ID contains admin/officer/pmc
-    if (inputId.includes('admin') || inputId.includes('officer') || inputId.includes('pmc') || inputId.includes('gov')) {
-      targetRole = 'admin';
+  const loadProfile = async (authUser) => {
+    if (!authUser) {
+      setUser(null);
+      setRole('citizen');
+      setIsAuthenticated(false);
+      return;
     }
 
-    let newUserProfile;
-    if (targetRole === 'admin') {
-      newUserProfile = {
-        ...DEFAULT_ADMIN,
-        email: inputId || DEFAULT_ADMIN.email,
-        name: name || (inputId ? inputId.split('@')[0].replace('.', ' ') : DEFAULT_ADMIN.name)
-      };
-    } else {
-      newUserProfile = {
-        ...DEFAULT_CITIZEN,
-        email: inputId || DEFAULT_CITIZEN.email,
-        name: name || (inputId ? inputId.split('@')[0].replace('.', ' ') : DEFAULT_CITIZEN.name)
-      };
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (error) {
+      console.error('Profile fetch error:', error.message);
     }
 
-    // Persist session
+    const profile = {
+      id: authUser.id,
+      name: data?.full_name || authUser.user_metadata?.full_name || '',
+      email: authUser.email || '',
+      phone: data?.phone || '',
+      city: data?.city || 'Pune',
+      locality: data?.locality || '',
+      ward: data?.ward || '',
+      wardId: data?.ward_id || '',
+      avatar: data?.avatar_url || '',
+      role: data?.role || 'citizen'
+    };
+
+    setUser(profile);
+    setRole(profile.role);
     setIsAuthenticated(true);
-    setRole(targetRole);
-    setUser(newUserProfile);
-
-    localStorage.setItem('nagarconnect_auth', 'true');
-    localStorage.setItem('nagarconnect_role', targetRole);
-    localStorage.setItem('nagarconnect_user', JSON.stringify(newUserProfile));
-
-    return { success: true, role: targetRole, user: newUserProfile };
   };
 
-  // Quick 1-click citizen demo login
-  const loginAsCitizen = (custom = {}) => {
-    return loginDemo('citizen', { ...custom });
+  useEffect(() => {
+    let mounted = true;
+
+    const initializeAuth = async () => {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (error) {
+        console.error('Session error:', error.message);
+      }
+
+      if (mounted) {
+        await loadProfile(data?.session?.user || null);
+        if (mounted) setLoading(false);
+      }
+    };
+
+    initializeAuth();
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+
+      // Defer profile fetching to avoid running Supabase queries
+      // inside the auth state callback.
+      Promise.resolve().then(() => {
+        if (mounted) {
+          loadProfile(session?.user || null);
+        }
+      });
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Citizen signup
+  const signUp = async ({
+    name,
+    email,
+    password,
+    phone,
+    locality
+  }) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: {
+        data: {
+          full_name: name.trim(),
+          phone: phone.trim(),
+          city: 'Pune',
+          locality
+        }
+      }
+    });
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    if (data.session) {
+      await loadProfile(data.user);
+    }
+
+    return {
+      success: true,
+      needsEmailConfirmation: !data.session,
+      message: data.session
+        ? 'Account created successfully!'
+        : 'Account created. Please verify your email before logging in.'
+    };
   };
 
-  // Quick 1-click officer demo login
-  const loginAsAdmin = (custom = {}) => {
-    return loginDemo('admin', { ...custom });
+  // Real email and password login
+  const login = async (email, password, expectedRole = 'citizen') => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password
+    });
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (profileError || !profile) {
+      await supabase.auth.signOut();
+      return {
+        success: false,
+        message: 'User profile not found. Please contact support.'
+      };
+    }
+
+    if (profile.role !== expectedRole) {
+      await supabase.auth.signOut();
+
+      return {
+        success: false,
+        message: expectedRole === 'admin'
+          ? 'This account is not authorized as a municipal officer.'
+          : 'Please use the correct login category for this account.'
+      };
+    }
+
+    await loadProfile(data.user);
+
+    return {
+      success: true,
+      role: profile.role,
+      user: data.user
+    };
   };
 
-  // Switch role between citizen and admin on the fly
-  const switchRole = (newRole) => {
-    setRole(newRole);
-    localStorage.setItem('nagarconnect_role', newRole);
-    const updatedUser = newRole === 'admin' ? DEFAULT_ADMIN : DEFAULT_CITIZEN;
-    setUser(updatedUser);
-    localStorage.setItem('nagarconnect_user', JSON.stringify(updatedUser));
+  // Forgot password
+  const resetPassword = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      {
+        redirectTo: `${window.location.origin}/login`
+      }
+    );
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    return { success: true };
   };
 
-  // Proper Logout: clears auth and forces user back to login page
-  const logout = () => {
-    setIsAuthenticated(false);
-    setUser(DEFAULT_CITIZEN);
+  // Update user profile
+  const updateProfile = async (updates) => {
+    if (!user?.id) {
+      return { success: false, message: 'Please login first.' };
+    }
+
+    const allowedUpdates = {
+      full_name: updates.name,
+      phone: updates.phone,
+      locality: updates.locality,
+      ward: updates.ward,
+      ward_id: updates.wardId,
+      avatar_url: updates.avatar
+    };
+
+    Object.keys(allowedUpdates).forEach((key) => {
+      if (allowedUpdates[key] === undefined) {
+        delete allowedUpdates[key];
+      }
+    });
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        ...allowedUpdates,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', user.id);
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    await loadProfile({ id: user.id, email: user.email, user_metadata: {} });
+
+    return { success: true };
+  };
+
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      return { success: false, message: error.message };
+    }
+
+    setUser(null);
     setRole('citizen');
-    localStorage.removeItem('nagarconnect_auth');
-    localStorage.removeItem('nagarconnect_role');
-    localStorage.removeItem('nagarconnect_user');
+    setIsAuthenticated(false);
+
+    return { success: true };
   };
 
   return (
@@ -132,11 +268,11 @@ export function AuthProvider({ children }) {
         loading,
         isAdmin: role === 'admin',
         isCitizen: role === 'citizen',
-        loginDemo,
-        loginAsCitizen,
-        loginAsAdmin,
-        switchRole,
-        logout
+        signUp,
+        login,
+        logout,
+        resetPassword,
+        updateProfile
       }}
     >
       {children}
@@ -146,8 +282,10 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
+
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
+
   return context;
 }

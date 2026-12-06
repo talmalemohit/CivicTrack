@@ -9,6 +9,16 @@
   background-color: #FFFFFF;
 }
 
+.alert-error-box {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
 /* Left Side: Bright & Airy Civic Showcase */
 .login-brand-side {
   flex: 1.08;
