@@ -1,4 +1,5 @@
-import React from 'react';
+
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './components/MainLayout';
 import CitizenDashboard from './pages/CitizenDashboard';
@@ -12,6 +13,7 @@ import Profile from './pages/Profile';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import { useAuth } from './context/AuthContext';
+import { supabase } from './supabase/supabase';
 
 // Route Guard to protect dashboard routes from unauthorized access
 function ProtectedRoute({ children }) {
@@ -19,10 +21,10 @@ function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         height: '100vh',
         backgroundColor: 'var(--bg-page)',
         color: 'var(--secondary)',
@@ -45,11 +47,17 @@ function ProtectedRoute({ children }) {
 export default function App() {
   const { isAuthenticated, role } = useAuth();
 
+  // Temporary Supabase connection initialization test
+  useEffect(() => {
+    console.log('Supabase URL:', supabase.supabaseUrl);
+    console.log('Supabase client initialized:', !!supabase);
+  }, []);
+
   return (
     <Routes>
-      {/* Root Route: Always directs to /login if unauthenticated, or dashboard if authenticated */}
-      <Route 
-        path="/" 
+      {/* Root Route */}
+      <Route
+        path="/"
         element={
           !isAuthenticated ? (
             <Navigate to="/login" replace />
@@ -58,97 +66,98 @@ export default function App() {
           ) : (
             <Navigate to="/dashboard" replace />
           )
-        } 
+        }
       />
 
-      {/* Authentication Pages (Standalone Split-Screen, No Sidebar) */}
-      <Route 
-        path="/login" 
+      {/* Authentication Pages */}
+      <Route
+        path="/login"
         element={
           isAuthenticated ? (
             <Navigate to={role === 'admin' ? '/admin' : '/dashboard'} replace />
           ) : (
             <Login />
           )
-        } 
+        }
       />
+
       <Route path="/signin" element={<Navigate to="/login" replace />} />
       <Route path="/auth" element={<Navigate to="/login" replace />} />
-      
+
       <Route path="/signup" element={<Signup />} />
       <Route path="/register-user" element={<Navigate to="/signup" replace />} />
 
-      {/* Protected Dashboard & Portal Pages (Vertical Sidebar + Main Content Layout) */}
-      <Route 
-        path="/dashboard" 
+      {/* Protected Dashboard & Portal Pages */}
+      <Route
+        path="/dashboard"
         element={
           <ProtectedRoute>
             <CitizenDashboard />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/feed" 
+      <Route
+        path="/feed"
         element={
           <ProtectedRoute>
             <Home />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/register" 
+      <Route
+        path="/register"
         element={
           <ProtectedRoute>
             <RegisterComplaint />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/my-complaints" 
+      <Route
+        path="/my-complaints"
         element={
           <ProtectedRoute>
             <MyComplaints />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/map" 
+      <Route
+        path="/map"
         element={
           <ProtectedRoute>
             <MapView />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/notifications" 
+      <Route
+        path="/notifications"
         element={
           <ProtectedRoute>
             <Notifications />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/profile" 
+      <Route
+        path="/profile"
         element={
           <ProtectedRoute>
             <Profile />
           </ProtectedRoute>
-        } 
+        }
       />
 
-      <Route 
-        path="/admin" 
+      <Route
+        path="/admin"
         element={
           <ProtectedRoute>
             <AdminDashboard />
           </ProtectedRoute>
-        } 
+        }
       />
 
       {/* Catch-all redirect to root */}
