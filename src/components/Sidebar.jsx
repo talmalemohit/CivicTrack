@@ -25,6 +25,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed, setColla
   const { user, role, isAdmin, switchRole, logout } = useAuth();
   const { stats } = useComplaints();
   const navigate = useNavigate();
+  console.log('SIDEBAR AUTH:', { user, role, isAdmin });
 
   const handleLogout = () => {
     logout();
@@ -75,8 +76,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed, setColla
     {
       to: '/notifications',
       icon: Bell,
-      label: 'Notifications',
-      badge: '3'
+      label: 'Notifications'
     },
     {
       to: '/profile',
@@ -84,15 +84,15 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed, setColla
       label: 'Profile / Settings'
     }
   ];
-
-  // If citizen, allow navigating to Admin Portal preview; if admin, highlight it
-  const adminNavItem = {
-    to: '/admin',
-    icon: ShieldCheck,
-    label: 'Admin Portal',
-    badge: isAdmin ? 'Active' : 'Officer'
-  };
-
+// Admin Portal is visible only to admin users
+const adminNavItem = isAdmin
+  ? {
+      to: '/admin',
+      icon: ShieldCheck,
+      label: 'Admin Portal',
+      badge: 'Active'
+    }
+  : null;
   return (
     <>
       {/* Mobile Backdrop */}
@@ -177,24 +177,20 @@ export default function Sidebar({ mobileOpen, setMobileOpen, collapsed, setColla
 
           <div className="nav-group-label">{!collapsed && 'ADMINISTRATION'}</div>
 
-          <NavLink
-            to={adminNavItem.to}
-            className={({ isActive }) => 
-              `sidebar-nav-item admin-item ${isActive ? 'active' : ''}`
-            }
-            onClick={() => setMobileOpen(false)}
-            title={collapsed ? adminNavItem.label : undefined}
-          >
-            <div className="nav-item-icon-wrap">
-              <ShieldCheck size={20} />
-            </div>
-            {!collapsed && (
-              <>
-                <span className="nav-item-label">{adminNavItem.label}</span>
-                <span className="nav-item-badge badge-admin">{adminNavItem.badge}</span>
-              </>
-            )}
-          </NavLink>
+          {adminNavItem && (
+  <NavLink
+    to={adminNavItem.to}
+    className={({ isActive }) =>
+      `sidebar-nav-item admin-item ${isActive ? 'active' : ''}`
+    }
+  >
+    <ShieldCheck size={20} />
+    <span>Admin Portal</span>
+    {adminNavItem.badge && (
+      <span className="admin-status-badge">{adminNavItem.badge}</span>
+    )}
+  </NavLink>
+)}
         </nav>
 
         {/* Bottom User Area & Logout */}

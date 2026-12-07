@@ -15,6 +15,7 @@ export const DEFAULT_CITIZEN = {
   name: '',
   email: '',
   phone: '',
+  address: '',
   city: 'Pune',
   locality: '',
   ward: '',
@@ -34,6 +35,7 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Load profile from Supabase
   const loadProfile = async (authUser) => {
     if (!authUser) {
       setUser(null);
@@ -56,9 +58,10 @@ export function AuthProvider({ children }) {
       id: authUser.id,
       name: data?.full_name || authUser.user_metadata?.full_name || '',
       email: authUser.email || '',
-      phone: data?.phone || '',
-      city: data?.city || 'Pune',
-      locality: data?.locality || '',
+      phone: data?.phone || authUser.user_metadata?.phone || '',
+      address: data?.address || '',
+      city: data?.city || authUser.user_metadata?.city || 'Pune',
+      locality: data?.locality || authUser.user_metadata?.locality || '',
       ward: data?.ward || '',
       wardId: data?.ward_id || '',
       avatar: data?.avatar_url || '',
@@ -82,7 +85,10 @@ export function AuthProvider({ children }) {
 
       if (mounted) {
         await loadProfile(data?.session?.user || null);
-        if (mounted) setLoading(false);
+
+        if (mounted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -93,8 +99,6 @@ export function AuthProvider({ children }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
 
-      // Defer profile fetching to avoid running Supabase queries
-      // inside the auth state callback.
       Promise.resolve().then(() => {
         if (mounted) {
           loadProfile(session?.user || null);
@@ -165,6 +169,7 @@ export function AuthProvider({ children }) {
 
     if (profileError || !profile) {
       await supabase.auth.signOut();
+
       return {
         success: false,
         message: 'User profile not found. Please contact support.'
@@ -207,7 +212,7 @@ export function AuthProvider({ children }) {
     return { success: true };
   };
 
-  // Update user profile
+  // Update user profile in Supabase
   const updateProfile = async (updates) => {
     if (!user?.id) {
       return { success: false, message: 'Please login first.' };
@@ -216,6 +221,8 @@ export function AuthProvider({ children }) {
     const allowedUpdates = {
       full_name: updates.name,
       phone: updates.phone,
+      address: updates.address,
+      city: updates.city,
       locality: updates.locality,
       ward: updates.ward,
       ward_id: updates.wardId,
@@ -240,7 +247,11 @@ export function AuthProvider({ children }) {
       return { success: false, message: error.message };
     }
 
-    await loadProfile({ id: user.id, email: user.email, user_metadata: {} });
+    await loadProfile({
+      id: user.id,
+      email: user.email,
+      user_metadata: {}
+    });
 
     return { success: true };
   };

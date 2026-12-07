@@ -1,125 +1,377 @@
-import React, { useState } from 'react';
-import { 
-  Bell, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  Info, 
-  ShieldCheck, 
+
+import React, { useEffect, useState, useCallback } from 'react';
+
+import {
+  Bell,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Info,
+  ShieldCheck,
   CheckCheck,
   Building2,
   Trash2
 } from 'lucide-react';
+
+import { supabase } from '../../supabase/supabase';
+import { useAuth } from '../context/AuthContext';
+
 import './Notifications.css';
 
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 1,
-    type: 'resolution',
-    title: 'Grievance PMC-2026-0839 Resolved & Verified',
-    message: 'Solid Waste Management Division emptied the community container near Hadapsar Market. Disinfection powder applied.',
-    time: '25 minutes ago',
-    unread: true
-  },
-  {
-    id: 2,
-    type: 'alert',
-    title: 'Pre-Monsoon Culvert Desilting Drive in Baner',
-    message: 'PMC Zone 3 drainage crews are operating high-pressure suction vehicles on Baner-Pashan Link Road tonight between 10 PM and 4 AM.',
-    time: '2 hours ago',
-    unread: true
-  },
-  {
-    id: 3,
-    type: 'info',
-    title: 'Karve Road Water Pipeline Repaired',
-    message: 'Emergency collar replacement on the 300mm drinking water feeder completed by PMC Water Works wing. Normal pressure restored in Kothrud.',
-    time: '1 day ago',
-    unread: false
-  },
-  {
-    id: 4,
-    type: 'survey',
-    title: 'Swachh Pune 2026 Citizen Feedback Active',
-    message: 'Rate your municipal ward sanitation cleanliness and garbage collection frequency to help Pune maintain top national cleanliness rankings.',
-    time: '2 days ago',
-    unread: false
-  }
-];
-
 export default function Notifications() {
-  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const { user } = useAuth();
 
-  const markAllRead = () => {
-    setNotifications(notifications.map(n => ({ ...n, unread: false })));
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Load notifications visible to the logged-in user.
+  // Supabase RLS automatically filters all / ward / citizen notifications.
+  const fetchNotifications = useCallback(async () => {
+    if (!user?.id) {
+      setNotifications([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const [
+        notificationResult,
+        readResult,
+        dismissalResult
+      ] = await Promise.all([
+        supabase
+          .from('notifications')
+          .select('*')
+          .order('created_at', { ascending: false }),
+
+        supabase
+          .from('notification_reads')
+          .select('notification_id')
+          .eq('user_id', user.id),
+
+        supabase
+          .from('notification_dismissals')
+          .select('notification_id')
+          .eq('user_id', user.id)
+      ]);
+
+      if (notificationResult.error) {
+        throw notificationResult.error;
+      }
+
+      if (readResult.error) {
+        throw readResult.error;
+      }
+
+      if (dismissalResult.error) {
+        throw dismissalResult.error;
+      }
+
+      const readIds = new Set(
+        (readResult.data || []).map(
+          (item) => item.notification_id
+        )
+      );
+
+      const dismissedIds = new Set(
+        (dismissalResult.data || []).map(
+          (item) => item.notification_id
+        )
+      );
+
+      const formattedNotifications = (
+        notificationResult.data || []
+      )
+        .filter((item) => !dismissedIds.has(item.id))
+        .map((item) => ({
+          ...item,
+          isRead: readIds.has(item.id)
+        }));
+
+      setNotifications(formattedNotifications);
+    } catch (err) {
+      console.error('Notification fetch error:', err.message);
+      setError(err.message || 'Unable to load notifications.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  // Mark one notification as read.
+  const markAsRead = async (notificationId) => {
+    if (!user?.id) return;
+
+    const notification = notifications.find(
+      (item) => item.id === notificationId
+    );
+
+    if (!notification || notification.isRead) return;
+
+    const { error } = await supabase
+      .from('notification_reads')
+      .insert({
+        notification_id: notificationId,
+        user_id: user.id
+      });
+
+    // Ignore duplicate insertion if it was already marked read.
+    if (error && error.code !== '23505') {
+      console.error('Mark as read error:', error.message);
+      setError(error.message);
+      return;
+    }
+
+    setNotifications((prev) =>
+      prev.map((item) =>
+        item.id === notificationId
+          ? { ...item, isRead: true }
+          : item
+      )
+    );
   };
 
-  const clearAll = () => {
+  // Mark all visible notifications as read.
+  const markAllRead = async () => {
+    if (!user?.id || actionLoading) return;
+
+    const unreadNotifications = notifications.filter(
+      (item) => !item.isRead
+    );
+
+    if (unreadNotifications.length === 0) return;
+
+    setActionLoading(true);
+    setError('');
+
+    const rows = unreadNotifications.map((item) => ({
+      notification_id: item.id,
+      user_id: user.id
+    }));
+
+    const { error } = await supabase
+      .from('notification_reads')
+      .insert(rows);
+
+    if (error && error.code !== '23505') {
+      console.error('Mark all read error:', error.message);
+      setError(error.message);
+      setActionLoading(false);
+      return;
+    }
+
+    setNotifications((prev) =>
+      prev.map((item) => ({
+        ...item,
+        isRead: true
+      }))
+    );
+
+    setActionLoading(false);
+  };
+
+  // Dismiss all notifications for this user only.
+  const clearAll = async () => {
+    if (!user?.id || actionLoading) return;
+    if (notifications.length === 0) return;
+
+    setActionLoading(true);
+    setError('');
+
+    const rows = notifications.map((item) => ({
+      notification_id: item.id,
+      user_id: user.id
+    }));
+
+    const { error } = await supabase
+      .from('notification_dismissals')
+      .insert(rows);
+
+    if (error && error.code !== '23505') {
+      console.error('Clear notifications error:', error.message);
+      setError(error.message);
+      setActionLoading(false);
+      return;
+    }
+
     setNotifications([]);
+    setActionLoading(false);
   };
 
+  // Return the appropriate icon for each notification type.
   const getIcon = (type) => {
     switch (type) {
-      case 'resolution': return <CheckCircle2 size={20} color="#059669" />;
-      case 'alert': return <AlertTriangle size={20} color="#D97706" />;
-      case 'survey': return <ShieldCheck size={20} color="#2563EB" />;
-      default: return <Info size={20} color="#0284C7" />;
+      case 'resolution':
+        return <CheckCircle2 size={20} />;
+
+      case 'grievance':
+        return <ShieldCheck size={20} />;
+
+      case 'alert':
+        return <AlertTriangle size={20} />;
+
+      case 'survey':
+        return <Building2 size={20} />;
+
+      default:
+        return <Info size={20} />;
     }
   };
 
+  const formatTime = (date) => {
+    if (!date) return '';
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return '';
+
+    return parsedDate.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const unreadCount = notifications.filter(
+    (item) => !item.isRead
+  ).length;
+
   return (
     <div className="notifications-page">
+
       <div className="notif-page-header">
+
         <div>
           <div className="notif-tag">
-            <Building2 size={15} />
-            <span>Pune Municipal Corporation Notifications</span>
+            <Bell size={14} />
+            Civic Updates
           </div>
+
           <h1>Civic Alerts & Grievance Updates</h1>
-          <p>Real-time notifications regarding your registered issues and ward municipal advisories.</p>
+
+          <p>
+            Real-time notifications regarding your registered
+            issues and ward municipal advisories.
+          </p>
         </div>
 
         <div className="notif-actions">
-          <button type="button" className="btn btn-outline btn-sm" onClick={markAllRead}>
+
+          <button
+            type="button"
+            onClick={markAllRead}
+            disabled={loading || actionLoading || unreadCount === 0}
+          >
             <CheckCheck size={16} />
-            <span>Mark All as Read</span>
+            Mark All as Read
           </button>
-          <button type="button" className="btn btn-light btn-sm" onClick={clearAll}>
+
+          <button
+            type="button"
+            onClick={clearAll}
+            disabled={loading || actionLoading || notifications.length === 0}
+          >
             <Trash2 size={16} />
-            <span>Clear</span>
+            Clear All
           </button>
+
         </div>
       </div>
 
-      <div className="notifications-card card">
-        {notifications.length > 0 ? (
-          <div className="notifications-list">
-            {notifications.map((item) => (
-              <div key={item.id} className={`notif-item ${item.unread ? 'unread' : ''}`}>
+      {error && (
+        <div className="notif-error">
+          {error}
+          <button
+            type="button"
+            onClick={fetchNotifications}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      <div className="notifications-card">
+
+        <div className="notifications-list">
+
+          {loading ? (
+            <div className="empty-notif-box">
+              <Clock size={28} />
+              <p>Loading notifications...</p>
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="empty-notif-box">
+              <Bell size={32} />
+              <h3>No notifications yet</h3>
+              <p>
+                Civic updates and complaint status notifications
+                will appear here.
+              </p>
+            </div>
+          ) : (
+            notifications.map((notification) => (
+              <div
+                key={notification.id}
+                className={`notif-item ${
+                  !notification.isRead ? 'unread' : ''
+                }`}
+                onClick={() => markAsRead(notification.id)}
+              >
+
                 <div className="notif-icon-box">
-                  {getIcon(item.type)}
+                  {getIcon(notification.type)}
                 </div>
 
                 <div className="notif-content">
+
                   <div className="notif-title-row">
-                    <h3>{item.title}</h3>
-                    <span className="notif-time">{item.time}</span>
+                    <h3>{notification.title}</h3>
+
+                    <span className="notif-time">
+                      {formatTime(notification.created_at)}
+                    </span>
                   </div>
-                  <p className="notif-desc">{item.message}</p>
+
+                  <p className="notif-desc">
+                    {notification.message}
+                  </p>
+
+                  {notification.related_complaint_id && (
+                    <span className="notif-complaint-reference">
+                      Complaint update
+                    </span>
+                  )}
+
                 </div>
 
-                {item.unread && <span className="notif-dot" />}
+                {!notification.isRead && (
+                  <span className="notif-dot" />
+                )}
+
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="empty-notif-box">
-            <Bell size={40} color="#94A3B8" />
-            <h3>No notifications at this time</h3>
-            <p>You are all caught up with your civic alerts and complaint updates.</p>
-          </div>
-        )}
+            ))
+          )}
+
+        </div>
       </div>
+
+      {!loading && notifications.length > 0 && (
+        <div className="notif-footer">
+          {unreadCount} unread notification
+          {unreadCount !== 1 ? 's' : ''}
+        </div>
+      )}
+
     </div>
   );
 }

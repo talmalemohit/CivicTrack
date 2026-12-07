@@ -1,205 +1,444 @@
+
 import React, { useState, useMemo } from 'react';
-import { 
-  ShieldCheck, 
-  LayoutDashboard, 
-  ListFilter, 
-  AlertTriangle, 
-  BarChart3, 
-  Search, 
-  Filter, 
-  ArrowUpDown, 
-  CheckCircle2, 
-  Clock, 
-  RefreshCw, 
-  XCircle, 
-  Eye, 
-  User, 
-  MapPin, 
-  Calendar, 
-  Building2, 
-  Upload, 
-  Sparkles, 
-  Save, 
+import {
+  ShieldCheck,
+  LayoutDashboard,
+  ListFilter,
+  AlertTriangle,
+  BarChart3,
+  Search,
+  CheckCircle2,
+  Building2,
+  Save,
   X,
-  ChevronRight,
-  TrendingUp,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Bell,
+  Send
 } from 'lucide-react';
+
 import StatusBadge from '../components/StatusBadge';
 import { useComplaints } from '../context/ComplaintContext';
 import { useAuth } from '../context/AuthContext';
-import { CATEGORIES, DEPARTMENTS, WARDS } from '../data/categories';
-import { RESOLUTION_PRESET_IMAGES } from '../data/initialComplaints';
+import { supabase } from '../../supabase/supabase';
+import { CATEGORIES, DEPARTMENTS } from '../data/categories';
 import './AdminDashboard.css';
 
 export default function AdminDashboard() {
-  const { 
-    complaints, 
-    stats, 
-    updateComplaintStatus, 
+  const {
+    complaints = [],
+    stats = {},
+    updateComplaintStatus,
     assignDepartment,
-    escalatedComplaints 
+    escalatedComplaints = [],
+    loading = false,
+    complaintError = ''
   } = useComplaints();
+
   const { user } = useAuth();
 
-  // Navigation views inside admin portal: 'overview' | 'complaints' | 'escalations' | 'departments'
   const [currentTab, setCurrentTab] = useState('overview');
 
-  // Search, Filter & Sort State for Table
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [sortField, setSortField] = useState('createdAt');
-  const [sortOrder, setSortOrder] = useState('desc'); // 'asc' | 'desc'
+  const [sortOrder, setSortOrder] = useState('desc');
 
-  // Action / Detail Modal State
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [actionStatus, setActionStatus] = useState('');
   const [actionDept, setActionDept] = useState('');
   const [actionRemarks, setActionRemarks] = useState('');
   const [actionResolutionPhoto, setActionResolutionPhoto] = useState('');
   const [actionSaveSuccess, setActionSaveSuccess] = useState(false);
+  const [actionSaving, setActionSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
 
-  // Filter complaints for Table
+  // Notification form state
+  const [notificationTitle, setNotificationTitle] = useState('');
+  const [notificationMessage, setNotificationMessage] = useState('');
+  const [notificationType, setNotificationType] = useState('info');
+  const [notificationTarget, setNotificationTarget] = useState('all');
+  const [notificationWardId, setNotificationWardId] = useState('');
+  const [notificationUserId, setNotificationUserId] = useState('');
+  const [notificationSaving, setNotificationSaving] = useState(false);
+  const [notificationSuccess, setNotificationSuccess] = useState('');
+  const [notificationError, setNotificationError] = useState('');
+
+  // Real complaint statistics
+  const total = complaints.length;
+
+  const pending = complaints.filter(
+    (item) => item.status === 'Pending'
+  ).length;
+
+  const inProgress = complaints.filter(
+    (item) => item.status === 'In Progress'
+  ).length;
+
+  const resolved = complaints.filter(
+    (item) => item.status === 'Resolved'
+  ).length;
+
+  const resolutionRate = total > 0
+    ? Math.round((resolved / total) * 100)
+    : 0;
+
+  const escalatedCount = escalatedComplaints.length;
+
+  // Filter and sort complaint records
   const filteredTableList = useMemo(() => {
-    return complaints.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
-      if (departmentFilter !== 'all' && item.department !== departmentFilter) return false;
+    return complaints
+      .filter((item) => {
+        if (statusFilter !== 'all' && item.status !== statusFilter) {
+          return false;
+        }
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const mId = item.id.toLowerCase().includes(q);
-        const mTitle = item.title.toLowerCase().includes(q);
-        const mAuthor = item.author?.name?.toLowerCase().includes(q);
-        const mLoc = item.location?.toLowerCase().includes(q);
-        const mDept = item.department?.toLowerCase().includes(q);
-        if (!mId && !mTitle && !mAuthor && !mLoc && !mDept) return false;
-      }
+        if (categoryFilter !== 'all' && item.category !== categoryFilter) {
+          return false;
+        }
 
-      return true;
-    }).sort((a, b) => {
-      if (sortField === 'createdAt') {
-        const diff = new Date(b.createdAt) - new Date(a.createdAt);
-        return sortOrder === 'asc' ? -diff : diff;
-      }
-      if (sortField === 'urgency') {
-        const urgencyWeight = { High: 3, Medium: 2, Low: 1 };
-        const diff = (urgencyWeight[b.urgency] || 1) - (urgencyWeight[a.urgency] || 1);
-        return sortOrder === 'asc' ? -diff : diff;
-      }
-      if (sortField === 'status') {
-        const diff = a.status.localeCompare(b.status);
-        return sortOrder === 'asc' ? diff : -diff;
-      }
-      return 0;
-    });
-  }, [complaints, statusFilter, categoryFilter, departmentFilter, searchQuery, sortField, sortOrder]);
+        if (
+          departmentFilter !== 'all' &&
+          item.department !== departmentFilter
+        ) {
+          return false;
+        }
 
-  // Open Manage Modal
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+
+          const mId = String(item.id || '').toLowerCase().includes(q);
+          const mTitle = String(item.title || '').toLowerCase().includes(q);
+          const mAuthor = String(item.author?.name || '').toLowerCase().includes(q);
+          const mLoc = String(item.location || '').toLowerCase().includes(q);
+          const mDept = String(item.department || '').toLowerCase().includes(q);
+
+          if (!mId && !mTitle && !mAuthor && !mLoc && !mDept) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortField === 'createdAt') {
+          const dateA = new Date(a.createdAt || 0).getTime();
+          const dateB = new Date(b.createdAt || 0).getTime();
+
+          return sortOrder === 'asc'
+            ? dateA - dateB
+            : dateB - dateA;
+        }
+
+        if (sortField === 'urgency') {
+          const urgencyWeight = {
+            High: 3,
+            Medium: 2,
+            Low: 1
+          };
+
+          const diff =
+            (urgencyWeight[b.urgency] || 1) -
+            (urgencyWeight[a.urgency] || 1);
+
+          return sortOrder === 'asc' ? -diff : diff;
+        }
+
+        if (sortField === 'status') {
+          const diff = String(a.status || '').localeCompare(
+            String(b.status || '')
+          );
+
+          return sortOrder === 'asc' ? diff : -diff;
+        }
+
+        return 0;
+      });
+  }, [
+    complaints,
+    statusFilter,
+    categoryFilter,
+    departmentFilter,
+    searchQuery,
+    sortField,
+    sortOrder
+  ]);
+
+  // Open complaint management modal
   const openActionModal = (complaint) => {
     setSelectedComplaint(complaint);
-    setActionStatus(complaint.status);
-    setActionDept(complaint.department || DEPARTMENTS[0].name);
+    setActionStatus(complaint.status || 'Pending');
+    setActionDept(complaint.department || DEPARTMENTS[0]?.name || '');
     setActionRemarks(complaint.officialRemarks || '');
     setActionResolutionPhoto(complaint.resolutionPhoto || '');
     setActionSaveSuccess(false);
+    setActionError('');
   };
 
-  // Close Manage Modal
   const closeActionModal = () => {
+    if (actionSaving) return;
+
     setSelectedComplaint(null);
+    setActionError('');
+    setActionSaveSuccess(false);
   };
 
-  // Handle Save in Modal
-  const handleSaveAction = (e) => {
+  // Save complaint status
+  const handleSaveAction = async (e) => {
     e.preventDefault();
-    if (!selectedComplaint) return;
 
-    // 1. Update department if changed
-    if (actionDept !== selectedComplaint.department) {
-      const deptObj = DEPARTMENTS.find((d) => d.name === actionDept);
-      assignDepartment(selectedComplaint.id, actionDept, deptObj?.officer || 'Assigned Division JE');
+    if (!selectedComplaint || actionSaving) return;
+
+    setActionSaving(true);
+    setActionError('');
+    setActionSaveSuccess(false);
+
+    try {
+      if (actionDept !== selectedComplaint.department) {
+        const deptObj = DEPARTMENTS.find(
+          (dept) => dept.name === actionDept
+        );
+
+        await assignDepartment(
+          selectedComplaint.id,
+          actionDept,
+          deptObj?.officer || 'Unassigned'
+        );
+      }
+
+      // Database trigger automatically creates citizen notification.
+      await updateComplaintStatus(
+        selectedComplaint.id,
+        actionStatus,
+        actionRemarks,
+        actionStatus === 'Resolved'
+          ? actionResolutionPhoto || null
+          : null
+      );
+
+      setActionSaveSuccess(true);
+
+      setTimeout(() => {
+        setSelectedComplaint(null);
+        setActionSaveSuccess(false);
+      }, 1200);
+    } catch (error) {
+      console.error('Complaint update failed:', error);
+      setActionError(
+        error?.message || 'Unable to update complaint. Please try again.'
+      );
+    } finally {
+      setActionSaving(false);
+    }
+  };
+
+  // Create notification in Supabase
+  const handleCreateNotification = async (e) => {
+    e.preventDefault();
+
+    if (notificationSaving) return;
+
+    setNotificationError('');
+    setNotificationSuccess('');
+
+    if (!user?.id) {
+      setNotificationError('Admin session not found. Please login again.');
+      return;
     }
 
-    // 2. Update status and remarks
-    updateComplaintStatus(
-      selectedComplaint.id,
-      actionStatus,
-      actionRemarks,
-      actionStatus === 'Resolved' ? (actionResolutionPhoto || selectedComplaint.imageUrl) : null
-    );
+    if (!notificationTitle.trim() || !notificationMessage.trim()) {
+      setNotificationError('Please enter notification title and message.');
+      return;
+    }
 
-    setActionSaveSuccess(true);
-    setTimeout(() => {
-      setActionSaveSuccess(false);
-      closeActionModal();
-    }, 1200);
+    if (
+      notificationTarget === 'ward' &&
+      !notificationWardId.trim()
+    ) {
+      setNotificationError('Please enter the target Ward ID.');
+      return;
+    }
+
+    if (
+      notificationTarget === 'citizen' &&
+      !notificationUserId.trim()
+    ) {
+      setNotificationError('Please enter the citizen Profile UUID.');
+      return;
+    }
+
+    const notificationData = {
+      title: notificationTitle.trim(),
+      message: notificationMessage.trim(),
+      type: notificationType,
+      target_type: notificationTarget,
+      target_ward_id:
+        notificationTarget === 'ward'
+          ? notificationWardId.trim()
+          : null,
+      target_user_id:
+        notificationTarget === 'citizen'
+          ? notificationUserId.trim()
+          : null,
+      created_by: user.id
+    };
+
+    setNotificationSaving(true);
+
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .insert([notificationData]);
+
+      if (error) {
+        throw error;
+      }
+
+      setNotificationSuccess(
+        'Notification published successfully!'
+      );
+
+      setNotificationTitle('');
+      setNotificationMessage('');
+      setNotificationType('info');
+      setNotificationTarget('all');
+      setNotificationWardId('');
+      setNotificationUserId('');
+    } catch (error) {
+      console.error('Notification creation failed:', error);
+
+      setNotificationError(
+        error?.message || 'Unable to publish notification.'
+      );
+    } finally {
+      setNotificationSaving(false);
+    }
   };
 
-  // Compute category distribution for charts
+  // Category distribution using actual complaints
   const categoryStats = useMemo(() => {
     const counts = {};
-    complaints.forEach((c) => {
-      counts[c.category] = (counts[c.category] || 0) + 1;
-    });
-    return CATEGORIES.filter((c) => c.id !== 'all').map((cat) => ({
-      ...cat,
-      count: counts[cat.id] || 0,
-      percentage: Math.round(((counts[cat.id] || 0) / (complaints.length || 1)) * 100)
-    }));
-  }, [complaints]);
 
-  // Quick Export Simulation
+    complaints.forEach((complaint) => {
+      counts[complaint.category] =
+        (counts[complaint.category] || 0) + 1;
+    });
+
+    return CATEGORIES
+      .filter((category) => category.id !== 'all')
+      .map((category) => {
+        const count = counts[category.id] || 0;
+
+        return {
+          ...category,
+          count,
+          percentage: total > 0
+            ? Math.round((count / total) * 100)
+            : 0
+        };
+      });
+  }, [complaints, total]);
+
+  // Export actual complaint records
   const handleExportCSV = () => {
-    const csvContent = "data:text/csv;charset=utf-8," 
-      + ["ID,Title,Category,Status,Location,Date"].join(",") + "\n"
-      + complaints.map(c => `"${c.id}","${c.title}","${c.categoryLabel}","${c.status}","${c.location}","${c.createdAt}"`).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `PMC_Grievance_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+    if (complaints.length === 0) {
+      alert('No complaint records available to export.');
+      return;
+    }
+
+    const escapeCSV = (value) => {
+      return `"${String(value ?? '').replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      'ID',
+      'Title',
+      'Category',
+      'Status',
+      'Location',
+      'Date'
+    ];
+
+    const rows = complaints.map((complaint) => [
+      complaint.id,
+      complaint.title,
+      complaint.categoryLabel,
+      complaint.status,
+      complaint.location,
+      complaint.createdAt
+    ]);
+
+    const csvContent = [
+      headers.map(escapeCSV).join(','),
+      ...rows.map((row) => row.map(escapeCSV).join(','))
+    ].join('\n');
+
+    const blob = new Blob(
+      ['\uFEFF' + csvContent],
+      { type: 'text/csv;charset=utf-8;' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = `CiviTrack_Complaints_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="admin-dashboard-container">
-      {/* Top Header Card */}
+
+      {/* HEADER */}
       <div className="admin-header-card card">
         <div className="admin-header-main">
+
           <div className="admin-officer-info">
             <div className="admin-badge-cube">
               <ShieldCheck size={26} color="#FFFFFF" />
             </div>
+
             <div>
               <div className="admin-title-row">
-                <h1>Pune Municipal Corporation Command Center</h1>
-                <span className="officer-tag">Executive Portal</span>
+                <h1>CiviTrack Admin Dashboard</h1>
+                <span className="officer-tag">Admin Portal</span>
               </div>
+
               <p className="admin-subtitle">
-                Logged in as <strong>{user?.name || 'Er. Rahul Deshmukh'}</strong> • {user?.designation || 'Executive Engineer (Zone 3 - West Pune)'}
+                Logged in as{' '}
+                <strong>
+                  {user?.name || user?.email || 'Admin'}
+                </strong>
+                {' '}• Administrator
               </p>
             </div>
           </div>
 
           <div className="admin-header-right">
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn btn-outline btn-sm"
               onClick={handleExportCSV}
-              title="Download CSV spreadsheet of grievances"
+              title="Export complaint records"
             >
               <FileSpreadsheet size={15} />
               <span>Export CSV</span>
             </button>
           </div>
+
         </div>
 
-        {/* Sub-Navigation Tabs */}
+        {/* NAVIGATION */}
         <div className="admin-subtabs-nav">
+
           <button
             type="button"
             className={`subtab-btn ${currentTab === 'overview' ? 'active' : ''}`}
@@ -215,7 +454,7 @@ export default function AdminDashboard() {
             onClick={() => setCurrentTab('complaints')}
           >
             <ListFilter size={16} />
-            <span>Complaint Records ({complaints.length})</span>
+            <span>Complaint Records ({total})</span>
           </button>
 
           <button
@@ -224,7 +463,7 @@ export default function AdminDashboard() {
             onClick={() => setCurrentTab('escalations')}
           >
             <AlertTriangle size={16} />
-            <span>Escalation Matrix ({escalatedComplaints?.length || 0})</span>
+            <span>Escalation Matrix ({escalatedCount})</span>
           </button>
 
           <button
@@ -235,88 +474,125 @@ export default function AdminDashboard() {
             <Building2 size={16} />
             <span>Department Workloads</span>
           </button>
+
+          <button
+            type="button"
+            className={`subtab-btn ${currentTab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setCurrentTab('notifications')}
+          >
+            <Bell size={16} />
+            <span>Notifications</span>
+          </button>
+
         </div>
       </div>
 
-      {/* VIEW 1: DASHBOARD OVERVIEW */}
+      {/* LOADING / ERROR */}
+      {loading && (
+        <div className="card" style={{ padding: 20 }}>
+          Loading complaint records...
+        </div>
+      )}
+
+      {complaintError && (
+        <div className="card" style={{ padding: 20, color: '#DC2626' }}>
+          Unable to load complaints: {complaintError}
+        </div>
+      )}
+
+      {/* OVERVIEW */}
       {currentTab === 'overview' && (
         <div className="admin-view-body fade-in">
-          {/* Top KPI Metrics */}
+
           <div className="admin-kpi-grid">
+
             <div className="admin-kpi-card card">
               <span className="kpi-label">TOTAL REGISTERED</span>
               <div className="kpi-value-row">
-                <span className="kpi-val">{stats.total}</span>
-                <span className="kpi-badge">100%</span>
+                <span className="kpi-val">{total}</span>
               </div>
-              <span className="kpi-sub">Across 10 Pune wards</span>
+              <span className="kpi-sub">Total complaints registered</span>
             </div>
 
             <div className="admin-kpi-card card border-amber">
               <span className="kpi-label">PENDING REVIEW</span>
               <div className="kpi-value-row">
-                <span className="kpi-val text-amber">{stats.pending}</span>
-                <span className="kpi-badge bg-amber">Needs Routing</span>
+                <span className="kpi-val text-amber">{pending}</span>
+                <span className="kpi-badge bg-amber">
+                  {pending > 0 ? 'Awaiting Action' : 'No Pending'}
+                </span>
               </div>
-              <span className="kpi-sub">Awaiting division signoff</span>
+              <span className="kpi-sub">Complaints awaiting action</span>
             </div>
 
             <div className="admin-kpi-card card border-blue">
-              <span className="kpi-label">IN PROGRESS (ACTIVE)</span>
+              <span className="kpi-label">IN PROGRESS</span>
               <div className="kpi-value-row">
-                <span className="kpi-val text-blue">{stats.inProgress}</span>
-                <span className="kpi-badge bg-blue">On Field</span>
+                <span className="kpi-val text-blue">{inProgress}</span>
+                <span className="kpi-badge bg-blue">
+                  {inProgress > 0 ? 'In Progress' : 'No Active Work'}
+                </span>
               </div>
-              <span className="kpi-sub">Work orders underway</span>
+              <span className="kpi-sub">Currently being addressed</span>
             </div>
 
             <div className="admin-kpi-card card border-green">
-              <span className="kpi-label">RESOLVED & VERIFIED</span>
+              <span className="kpi-label">RESOLVED</span>
               <div className="kpi-value-row">
-                <span className="kpi-val text-green">{stats.resolved}</span>
-                <span className="kpi-badge bg-green">{stats.resolutionRate || 92}% Rate</span>
+                <span className="kpi-val text-green">{resolved}</span>
+                <span className="kpi-badge bg-green">
+                  {resolutionRate}% Rate
+                </span>
               </div>
-              <span className="kpi-sub">Citizen satisfaction 94%</span>
+              <span className="kpi-sub">Actual complaint resolution rate</span>
             </div>
 
             <div className="admin-kpi-card card border-red">
-              <span className="kpi-label">SLA ESCALATED</span>
+              <span className="kpi-label">ESCALATED</span>
               <div className="kpi-value-row">
-                <span className="kpi-val text-red">{escalatedComplaints?.length || 0}</span>
-                <span className="kpi-badge bg-red">Critical</span>
+                <span className="kpi-val text-red">{escalatedCount}</span>
+                <span className="kpi-badge bg-red">
+                  {escalatedCount > 0 ? 'Requires Review' : 'None'}
+                </span>
               </div>
-              <span className="kpi-sub">&gt; 48h or High Priority</span>
+              <span className="kpi-sub">Complaints marked for escalation</span>
             </div>
+
           </div>
 
-          {/* Escalation Alert Notice if any */}
-          {escalatedComplaints && escalatedComplaints.length > 0 && (
+          {escalatedCount > 0 && (
             <div className="escalation-alert-banner card">
               <div className="eab-left">
                 <AlertTriangle size={24} className="text-red" />
                 <div>
-                  <strong>{escalatedComplaints.length} Complaints Require Urgent Municipal Officer Action</strong>
-                  <p>These issues exceed the 48-hour SLA threshold or involve high-risk pipeline/pothole hazards in Pune.</p>
+                  <strong>
+                    {escalatedCount} complaints require attention
+                  </strong>
+                  <p>
+                    Review the escalated complaint records and take appropriate action.
+                  </p>
                 </div>
               </div>
+
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setCurrentTab('escalations')}
               >
-                Review Escalated Tickets →
+                Review Escalations →
               </button>
             </div>
           )}
 
-          {/* Charts & Analytics Breakdown */}
           <div className="admin-analytics-grid">
-            {/* Category Breakdown Bar Chart */}
+
             <div className="analytics-card card">
               <div className="card-top">
                 <div>
                   <h3>Complaints by Civic Category</h3>
-                  <span className="card-sub">Distribution of reported grievances across Pune</span>
+                  <span className="card-sub">
+                    Distribution of registered complaints
+                  </span>
                 </div>
                 <BarChart3 size={18} color="#2563EB" />
               </div>
@@ -326,35 +602,46 @@ export default function AdminDashboard() {
                   <div key={cat.id} className="cat-bar-item">
                     <div className="cat-bar-meta">
                       <span className="cbm-name">{cat.label}</span>
-                      <span className="cbm-count">{cat.count} issues ({cat.percentage}%)</span>
+                      <span className="cbm-count">
+                        {cat.count} issues ({cat.percentage}%)
+                      </span>
                     </div>
+
                     <div className="progress-track">
-                      <div 
-                        className="progress-fill" 
-                        style={{ 
-                          width: `${Math.max(8, cat.percentage)}%`,
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${cat.percentage}%`,
                           backgroundColor: cat.color || '#2563EB'
-                        }} 
+                        }}
                       />
                     </div>
                   </div>
                 ))}
+
+                {categoryStats.length === 0 && (
+                  <p>No category data available.</p>
+                )}
               </div>
             </div>
 
-            {/* Department Status & Workloads */}
             <div className="analytics-card card">
               <div className="card-top">
                 <div>
                   <h3>Department Assignment Status</h3>
-                  <span className="card-sub">Field crew readiness & incharge engineers</span>
+                  <span className="card-sub">
+                    Complaint distribution by department
+                  </span>
                 </div>
                 <Building2 size={18} color="#10B981" />
               </div>
 
               <div className="dept-quick-list">
                 {DEPARTMENTS.slice(0, 5).map((dept) => {
-                  const deptCount = complaints.filter(c => c.department === dept.name).length;
+                  const deptCount = complaints.filter(
+                    (complaint) => complaint.department === dept.name
+                  ).length;
+
                   return (
                     <div key={dept.id} className="dept-mini-row">
                       <div className="dmr-left">
@@ -362,33 +649,42 @@ export default function AdminDashboard() {
                         <span className="dmr-officer">{dept.officer}</span>
                       </div>
                       <div className="dmr-right">
-                        <span className="dmr-count">{deptCount} Active</span>
+                        <span className="dmr-count">
+                          {deptCount} Complaints
+                        </span>
                       </div>
                     </div>
                   );
                 })}
               </div>
             </div>
+
           </div>
         </div>
       )}
 
-      {/* VIEW 2: COMPLAINT REGISTRY TABLE */}
+      {/* COMPLAINT RECORDS */}
       {currentTab === 'complaints' && (
         <div className="admin-view-body fade-in">
-          {/* Table Filters Strip */}
+
           <div className="table-filters-card card">
             <div className="tfc-search">
               <Search size={18} className="search-icon" />
+
               <input
                 type="text"
                 className="tfc-input"
-                placeholder="Search by Token ID, citizen name, locality, or keyword..."
+                placeholder="Search by ID, citizen name, locality, or keyword..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+
               {searchQuery && (
-                <button type="button" className="tfc-clear" onClick={() => setSearchQuery('')}>
+                <button
+                  type="button"
+                  className="tfc-clear"
+                  onClick={() => setSearchQuery('')}
+                >
                   Clear
                 </button>
               )}
@@ -405,6 +701,7 @@ export default function AdminDashboard() {
                 <option value="In Progress">In Progress</option>
                 <option value="Resolved">Resolved</option>
                 <option value="Rejected">Rejected</option>
+                <option value="Escalated">Escalated</option>
               </select>
 
               <select
@@ -413,9 +710,13 @@ export default function AdminDashboard() {
                 className="tfc-select"
               >
                 <option value="all">All Categories</option>
-                {CATEGORIES.filter(c => c.id !== 'all').map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
+                {CATEGORIES
+                  .filter((category) => category.id !== 'all')
+                  .map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.label}
+                    </option>
+                  ))}
               </select>
 
               <select
@@ -424,8 +725,10 @@ export default function AdminDashboard() {
                 className="tfc-select"
               >
                 <option value="all">All Departments</option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d.id} value={d.name}>{d.name}</option>
+                {DEPARTMENTS.map((dept) => (
+                  <option key={dept.id} value={dept.name}>
+                    {dept.name}
+                  </option>
                 ))}
               </select>
 
@@ -441,7 +744,6 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Full Management Table */}
           <div className="table-card card">
             <div className="table-responsive">
               <table className="admin-table">
@@ -456,51 +758,89 @@ export default function AdminDashboard() {
                     <th>Action</th>
                   </tr>
                 </thead>
+
                 <tbody>
-                  {filteredTableList.map((comp) => (
-                    <tr key={comp.id}>
+                  {filteredTableList.map((complaint) => (
+                    <tr key={complaint.id}>
                       <td>
-                        <span className="table-token">{comp.id}</span>
+                        <span className="table-token">{complaint.id}</span>
                       </td>
+
                       <td>
                         <div className="table-issue-meta">
-                          <img src={comp.imageUrl} alt="" className="table-thumb" />
+                          {complaint.imageUrl ? (
+                            <img
+                              src={complaint.imageUrl}
+                              alt=""
+                              className="table-thumb"
+                            />
+                          ) : (
+                            <div className="table-thumb" />
+                          )}
+
                           <div>
-                            <strong>{comp.title}</strong>
+                            <strong>{complaint.title}</strong>
                             <span className="table-citizen-sub">
-                              Lodged by {comp.author?.name} on {new Date(comp.createdAt).toLocaleDateString('en-GB')}
+                              Lodged by {complaint.author?.name || 'Citizen'}
+                              {' '}on{' '}
+                              {complaint.createdAt
+                                ? new Date(complaint.createdAt).toLocaleDateString('en-GB')
+                                : 'Date unavailable'}
                             </span>
                           </div>
                         </div>
                       </td>
+
                       <td>
-                        <span className="table-loc">{comp.location}</span>
-                      </td>
-                      <td>
-                        <span className={`urgency-badge ${comp.urgency?.toLowerCase() || 'medium'}`}>
-                          {comp.urgency || 'Medium'}
+                        <span className="table-loc">
+                          {complaint.location || 'Not provided'}
                         </span>
                       </td>
+
+                      <td>
+                        <span
+                          className={`urgency-badge ${
+                            complaint.urgency?.toLowerCase() || 'medium'
+                          }`}
+                        >
+                          {complaint.urgency || 'Medium'}
+                        </span>
+                      </td>
+
                       <td>
                         <div className="table-dept-meta">
-                          <strong>{comp.department}</strong>
-                          <span>{comp.assignedOfficer || 'Unassigned'}</span>
+                          <strong>
+                            {complaint.department || 'Not assigned'}
+                          </strong>
+                          <span>
+                            {complaint.assignedOfficer || 'Unassigned'}
+                          </span>
                         </div>
                       </td>
+
                       <td>
-                        <StatusBadge status={comp.status} size="small" />
+                        <StatusBadge status={complaint.status} size="small" />
                       </td>
+
                       <td>
                         <button
                           type="button"
                           className="btn btn-primary btn-sm action-manage-btn"
-                          onClick={() => openActionModal(comp)}
+                          onClick={() => openActionModal(complaint)}
                         >
                           Manage
                         </button>
                       </td>
                     </tr>
                   ))}
+
+                  {!loading && filteredTableList.length === 0 && (
+                    <tr>
+                      <td colSpan="7" style={{ textAlign: 'center', padding: 30 }}>
+                        No complaint records found.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -508,27 +848,28 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* VIEW 3: ESCALATION MATRIX */}
+      {/* ESCALATIONS */}
       {currentTab === 'escalations' && (
         <div className="admin-view-body fade-in">
+
           <div className="escalation-header-box card">
             <div className="ehb-icon">
               <AlertTriangle size={32} className="text-red" />
             </div>
             <div>
-              <h2>Automated Escalation Matrix & SLA Overdues</h2>
+              <h2>Escalated Complaints</h2>
               <p>
-                Grievances flagged here have crossed statutory 48-hour citizen charter limits or represent urgent public health and pipeline hazards requiring Zonal Commissioner intervention.
+                Complaints marked as escalated and requiring administrative review.
               </p>
             </div>
           </div>
 
           <div className="escalation-cards-grid">
-            {escalatedComplaints?.map((item) => (
+            {escalatedComplaints.map((item) => (
               <div key={item.id} className="escalation-card card">
                 <div className="esc-header">
                   <span className="esc-token">#{item.id}</span>
-                  <span className="esc-tier-tag">ESCALATION LEVEL 2 (ZONAL)</span>
+                  <span className="esc-tier-tag">ESCALATED</span>
                 </div>
 
                 <h3 className="esc-title">{item.title}</h3>
@@ -537,16 +878,19 @@ export default function AdminDashboard() {
                 <div className="esc-details-box">
                   <div className="edb-item">
                     <span>Location:</span>
-                    <strong>{item.location}</strong>
+                    <strong>{item.location || 'Not provided'}</strong>
                   </div>
+
                   <div className="edb-item">
                     <span>Department:</span>
-                    <strong>{item.department}</strong>
+                    <strong>{item.department || 'Not assigned'}</strong>
                   </div>
+
                   <div className="edb-item">
                     <span>Assigned Officer:</span>
-                    <strong>{item.assignedOfficer}</strong>
+                    <strong>{item.assignedOfficer || 'Unassigned'}</strong>
                   </div>
+
                   <div className="edb-item">
                     <span>Current Status:</span>
                     <StatusBadge status={item.status} size="small" />
@@ -559,23 +903,37 @@ export default function AdminDashboard() {
                     className="btn btn-primary btn-sm btn-block"
                     onClick={() => openActionModal(item)}
                   >
-                    Action & Resolve Immediately
+                    Manage Complaint
                   </button>
                 </div>
               </div>
             ))}
+
+            {escalatedComplaints.length === 0 && (
+              <div className="card" style={{ padding: 24 }}>
+                No escalated complaints available.
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* VIEW 4: DEPARTMENT WORKLOADS */}
+      {/* DEPARTMENT WORKLOADS */}
       {currentTab === 'departments' && (
         <div className="admin-view-body fade-in">
           <div className="departments-grid">
             {DEPARTMENTS.map((dept) => {
-              const deptComplaints = complaints.filter(c => c.department === dept.name);
-              const resolvedCount = deptComplaints.filter(c => c.status === 'Resolved').length;
-              const pendingCount = deptComplaints.filter(c => c.status === 'Pending').length;
+              const deptComplaints = complaints.filter(
+                (complaint) => complaint.department === dept.name
+              );
+
+              const resolvedCount = deptComplaints.filter(
+                (complaint) => complaint.status === 'Resolved'
+              ).length;
+
+              const pendingCount = deptComplaints.filter(
+                (complaint) => complaint.status === 'Pending'
+              ).length;
 
               return (
                 <div key={dept.id} className="dept-workload-card card">
@@ -592,18 +950,28 @@ export default function AdminDashboard() {
                       <span className="lbl">Total Assigned</span>
                       <strong>{deptComplaints.length}</strong>
                     </div>
+
                     <div className="dwc-stat">
                       <span className="lbl">Pending</span>
-                      <strong style={{ color: '#D97706' }}>{pendingCount}</strong>
+                      <strong style={{ color: '#D97706' }}>
+                        {pendingCount}
+                      </strong>
                     </div>
+
                     <div className="dwc-stat">
                       <span className="lbl">Resolved</span>
-                      <strong style={{ color: '#059669' }}>{resolvedCount}</strong>
+                      <strong style={{ color: '#059669' }}>
+                        {resolvedCount}
+                      </strong>
                     </div>
                   </div>
 
                   <div className="dwc-contact">
-                    <span>Helpline: {dept.contact}</span>
+                    <span>
+                      {dept.contact
+                        ? `Contact: ${dept.contact}`
+                        : 'Contact information not available'}
+                    </span>
                   </div>
                 </div>
               );
@@ -612,108 +980,359 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* MANAGE / ACTION MODAL */}
+      {/* ADMIN NOTIFICATION MANAGEMENT */}
+      {currentTab === 'notifications' && (
+        <div className="admin-view-body fade-in">
+
+          <div className="card" style={{ padding: 24, marginBottom: 20 }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              marginBottom: 8
+            }}>
+              <Bell size={24} color="#2563EB" />
+              <h2 style={{ margin: 0 }}>Civic Notifications</h2>
+            </div>
+
+            <p style={{ color: 'var(--text-secondary, #64748b)', marginTop: 8 }}>
+              Publish municipal announcements, public alerts and civic updates
+              for citizens.
+            </p>
+          </div>
+
+          <div className="card" style={{ padding: 24 }}>
+            <h3 style={{ marginTop: 0, marginBottom: 20 }}>
+              Create New Notification
+            </h3>
+
+            {notificationSuccess && (
+              <div
+                style={{
+                  padding: 14,
+                  marginBottom: 18,
+                  borderRadius: 8,
+                  background: '#DCFCE7',
+                  color: '#166534'
+                }}
+              >
+                <CheckCircle2 size={17} style={{ verticalAlign: 'middle' }} />
+                {' '}{notificationSuccess}
+              </div>
+            )}
+
+            {notificationError && (
+              <div
+                style={{
+                  padding: 14,
+                  marginBottom: 18,
+                  borderRadius: 8,
+                  background: '#FEE2E2',
+                  color: '#991B1B'
+                }}
+              >
+                {notificationError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateNotification}>
+
+              <div className="form-group" style={{ marginBottom: 18 }}>
+                <label className="form-label">
+                  Notification Title
+                </label>
+
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Water Supply Interruption"
+                  value={notificationTitle}
+                  onChange={(e) => setNotificationTitle(e.target.value)}
+                  maxLength={150}
+                  required
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 18 }}>
+                <label className="form-label">
+                  Notification Message
+                </label>
+
+                <textarea
+                  className="form-textarea"
+                  rows={4}
+                  placeholder="Write the complete announcement or update..."
+                  value={notificationMessage}
+                  onChange={(e) => setNotificationMessage(e.target.value)}
+                  maxLength={2000}
+                  required
+                />
+              </div>
+
+              <div
+                className="aam-form-grid"
+                style={{ marginBottom: 18 }}
+              >
+                <div className="form-group">
+                  <label className="form-label">
+                    Notification Type
+                  </label>
+
+                  <select
+                    className="form-select"
+                    value={notificationType}
+                    onChange={(e) => setNotificationType(e.target.value)}
+                  >
+                    <option value="info">General Information</option>
+                    <option value="alert">Important Alert</option>
+                    <option value="survey">Citizen Survey</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">
+                    Send Notification To
+                  </label>
+
+                  <select
+                    className="form-select"
+                    value={notificationTarget}
+                    onChange={(e) => {
+                      setNotificationTarget(e.target.value);
+                      setNotificationError('');
+                    }}
+                  >
+                    <option value="all">All Citizens</option>
+                    <option value="ward">Specific Ward</option>
+                    <option value="citizen">Individual Citizen</option>
+                  </select>
+                </div>
+              </div>
+
+              {notificationTarget === 'ward' && (
+                <div className="form-group" style={{ marginBottom: 18 }}>
+                  <label className="form-label">
+                    Target Ward ID
+                  </label>
+
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Enter exact Ward ID from citizen profiles"
+                    value={notificationWardId}
+                    onChange={(e) => setNotificationWardId(e.target.value)}
+                    required
+                  />
+
+                  <small style={{ color: '#64748b' }}>
+                    Only citizens whose profile ward_id matches this value
+                    will receive this notification.
+                  </small>
+                </div>
+              )}
+
+              {notificationTarget === 'citizen' && (
+                <div className="form-group" style={{ marginBottom: 18 }}>
+                  <label className="form-label">
+                    Citizen Profile UUID
+                  </label>
+
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Paste citizen's Supabase profile UUID"
+                    value={notificationUserId}
+                    onChange={(e) => setNotificationUserId(e.target.value)}
+                    required
+                  />
+
+                  <small style={{ color: '#64748b' }}>
+                    Enter the citizen's exact profiles.id value. This is not
+                    their phone number or email address.
+                  </small>
+                </div>
+              )}
+
+              <div
+                style={{
+                  padding: 14,
+                  background: 'var(--bg-secondary, #F8FAFC)',
+                  borderRadius: 8,
+                  marginBottom: 20,
+                  fontSize: 13,
+                  color: 'var(--text-secondary, #64748b)'
+                }}
+              >
+                <strong>Delivery target:</strong>{' '}
+                {notificationTarget === 'all' && 'All authenticated citizens'}
+                {notificationTarget === 'ward' && (
+                  `Citizens belonging to Ward ${notificationWardId || '(not selected)'}`
+                )}
+                {notificationTarget === 'citizen' && 'One selected citizen'}
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={notificationSaving}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8
+                }}
+              >
+                <Send size={16} />
+                {notificationSaving
+                  ? 'Publishing...'
+                  : 'Publish Notification'}
+              </button>
+
+            </form>
+          </div>
+
+          <div className="card" style={{ padding: 20, marginTop: 20 }}>
+            <h3 style={{ marginTop: 0 }}>Automatic Complaint Notifications</h3>
+            <p style={{ color: 'var(--text-secondary, #64748b)', marginBottom: 0 }}>
+              When an admin changes a complaint's status, CiviTrack
+              automatically creates a notification for the citizen who
+              submitted that complaint. You do not need to send that
+              notification manually.
+            </p>
+          </div>
+
+        </div>
+      )}
+
+      {/* COMPLAINT MANAGEMENT MODAL */}
       {selectedComplaint && (
         <div className="modal-backdrop" onClick={closeActionModal}>
-          <div className="admin-action-modal card" onClick={(e) => e.stopPropagation()}>
+
+          <div
+            className="admin-action-modal card"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="aam-header">
               <div>
-                <span className="aam-token">Officer Action: #{selectedComplaint.id}</span>
+                <span className="aam-token">
+                  Complaint: #{selectedComplaint.id}
+                </span>
                 <h2>{selectedComplaint.title}</h2>
               </div>
-              <button type="button" className="aam-close" onClick={closeActionModal}>
+
+              <button
+                type="button"
+                className="aam-close"
+                onClick={closeActionModal}
+                disabled={actionSaving}
+              >
                 <X size={20} />
               </button>
             </div>
 
             <form onSubmit={handleSaveAction} className="aam-form">
+
               {actionSaveSuccess && (
                 <div className="alert-success-box">
                   <CheckCircle2 size={18} />
-                  <span>Complaint status and official remarks updated in PMC database!</span>
+                  <span>Complaint status updated successfully.</span>
+                </div>
+              )}
+
+              {actionError && (
+                <div
+                  className="alert-error-box"
+                  style={{ color: '#DC2626', marginBottom: 12 }}
+                >
+                  {actionError}
                 </div>
               )}
 
               <div className="aam-form-grid">
-                {/* Status Update */}
                 <div className="form-group">
-                  <label className="form-label">Update Grievance Status</label>
+                  <label className="form-label">
+                    Update Complaint Status
+                  </label>
+
                   <select
                     className="form-select"
                     value={actionStatus}
                     onChange={(e) => setActionStatus(e.target.value)}
+                    disabled={actionSaving}
                   >
                     <option value="Pending">Pending Review</option>
-                    <option value="In Progress">In Progress (Field Action Deployed)</option>
-                    <option value="Resolved">Resolved (Work Completed)</option>
-                    <option value="Rejected">Rejected (Out of Jurisdiction / Invalid)</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Rejected">Rejected</option>
+                    <option value="Escalated">Escalated</option>
                   </select>
                 </div>
 
-                {/* Department Assignment */}
                 <div className="form-group">
-                  <label className="form-label">Assign Municipal Department</label>
+                  <label className="form-label">
+                    Assign Department
+                  </label>
+
                   <select
                     className="form-select"
                     value={actionDept}
                     onChange={(e) => setActionDept(e.target.value)}
+                    disabled={actionSaving}
                   >
                     {DEPARTMENTS.map((dept) => (
                       <option key={dept.id} value={dept.name}>
-                        {dept.name} ({dept.officer.split('(')[0]})
+                        {dept.name}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              {/* Official Comments */}
               <div className="form-group">
-                <label className="form-label">Official Department Remarks & Work Notes</label>
+                <label className="form-label">
+                  Official Remarks
+                </label>
+
                 <textarea
                   className="form-textarea"
                   rows={3}
-                  placeholder="Enter official remarks for the citizen (e.g., Road repair crew dispatched with asphalt compactor; work finished and verified)..."
+                  placeholder="Enter remarks..."
                   value={actionRemarks}
                   onChange={(e) => setActionRemarks(e.target.value)}
+                  disabled={actionSaving}
                 />
-              </div>
 
-              {/* Resolution Photo Upload / Select */}
-              {actionStatus === 'Resolved' && (
-                <div className="form-group">
-                  <label className="form-label">Resolution Verification Photograph</label>
-                  <p className="photo-help-text">Mandatory proof for closing grievance under PMC citizen charter:</p>
-                  
-                  <div className="res-presets-row">
-                    {RESOLUTION_PRESET_IMAGES.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        className={`res-preset-btn ${actionResolutionPhoto === preset.url ? 'active' : ''}`}
-                        onClick={() => setActionResolutionPhoto(preset.url)}
-                      >
-                        <img src={preset.url} alt="" />
-                        <span>{preset.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                <small>
+                  Remarks are not yet stored permanently in the database.
+                </small>
+              </div>
 
               <div className="aam-actions-footer">
-                <button type="button" className="btn btn-outline" onClick={closeActionModal}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={closeActionModal}
+                  disabled={actionSaving}
+                >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
+
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={actionSaving}
+                >
                   <Save size={16} />
-                  <span>Save Status & Notify Citizen</span>
+                  <span>
+                    {actionSaving ? 'Saving...' : 'Save Status'}
+                  </span>
                 </button>
               </div>
+
             </form>
           </div>
         </div>
       )}
+
     </div>
   );
 }
