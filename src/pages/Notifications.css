@@ -44,10 +44,48 @@
 
 .notif-actions {
   display: flex;
-  gap: 0.65rem;
-  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
 }
 
+.notif-actions button {
+  border: none;
+  border-radius: 9px;
+  padding: 9px 15px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+/* Mark All as Read - Blue */
+.notif-actions button:first-child {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.notif-actions button:first-child:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+/* Clear All - Light Red */
+.notif-actions button:last-child {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.notif-actions button:last-child:hover {
+  background: #fecaca;
+  transform: translateY(-1px);
+}
+
+.notif-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
 .notifications-card {
   padding: 0;
   overflow: hidden;
@@ -147,4 +185,40 @@
 .empty-notif-box p {
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+/* Notification cards - Premium look */
+.notif-item {
+  background: var(--card-bg, #ffffff);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 12px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.notif-item:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 5px 14px rgba(37, 99, 235, 0.08);
+  transform: translateY(-2px);
+}
+
+.notif-item.unread {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.notif-title-row {
+  margin-bottom: 8px;
+}
+
+.notif-title-row h3,
+.notif-title {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.notif-desc {
+  color: #475569;
+  line-height: 1.6;
 }

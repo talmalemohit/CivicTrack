@@ -152,13 +152,17 @@ export default function App() {
       />
 
       <Route
-        path="/admin"
-        element={
-          <ProtectedRoute>
-            <AdminDashboard />
-          </ProtectedRoute>
-        }
-      />
+  path="/admin"
+  element={
+    <ProtectedRoute>
+      {role === 'admin' ? (
+        <AdminDashboard />
+      ) : (
+        <Navigate to="/dashboard" replace />
+      )}
+    </ProtectedRoute>
+  }
+/>
 
       {/* Catch-all redirect to root */}
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -744,3 +744,21 @@
     grid-template-columns: 1fr;
   }
 }
+/* Admin Notification Title - consistent input styling */
+.notification-title-input {
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 9px;
+  padding: 11px 14px;
+  color: #1e293b;
+  font-size: 14px;
+  outline: none;
+  box-shadow: none !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.notification-title-input:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+}

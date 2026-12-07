@@ -1043,14 +1043,14 @@ export default function AdminDashboard() {
                 </label>
 
                 <input
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Water Supply Interruption"
-                  value={notificationTitle}
-                  onChange={(e) => setNotificationTitle(e.target.value)}
-                  maxLength={150}
-                  required
-                />
+                      type="text"
+                       className="form-input notification-title-input"
+                             placeholder="e.g. Water Supply Interruption"
+                             value={notificationTitle}
+                               onChange={(e) => setNotificationTitle(e.target.value)}
+                             maxLength={150}
+                             required
+                     />
               </div>
 
               <div className="form-group" style={{ marginBottom: 18 }}>
