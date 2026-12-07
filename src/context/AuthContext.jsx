@@ -73,6 +73,7 @@ export function AuthProvider({ children }) {
     setIsAuthenticated(true);
   };
 
+  // Initialize authentication and listen for auth changes
   useEffect(() => {
     let mounted = true;
 
@@ -134,7 +135,10 @@ export function AuthProvider({ children }) {
     });
 
     if (error) {
-      return { success: false, message: error.message };
+      return {
+        success: false,
+        message: error.message
+      };
     }
 
     if (data.session) {
@@ -151,14 +155,21 @@ export function AuthProvider({ children }) {
   };
 
   // Real email and password login
-  const login = async (email, password, expectedRole = 'citizen') => {
+  const login = async (
+    email,
+    password,
+    expectedRole = 'citizen'
+  ) => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password
     });
 
     if (error) {
-      return { success: false, message: error.message };
+      return {
+        success: false,
+        message: error.message
+      };
     }
 
     const { data: profile, error: profileError } = await supabase
@@ -206,16 +217,24 @@ export function AuthProvider({ children }) {
     );
 
     if (error) {
-      return { success: false, message: error.message };
+      return {
+        success: false,
+        message: error.message
+      };
     }
 
-    return { success: true };
+    return {
+      success: true
+    };
   };
 
   // Update user profile in Supabase
   const updateProfile = async (updates) => {
     if (!user?.id) {
-      return { success: false, message: 'Please login first.' };
+      return {
+        success: false,
+        message: 'Please login first.'
+      };
     }
 
     const allowedUpdates = {
@@ -229,45 +248,70 @@ export function AuthProvider({ children }) {
       avatar_url: updates.avatar
     };
 
+    // Remove fields that were not provided
     Object.keys(allowedUpdates).forEach((key) => {
       if (allowedUpdates[key] === undefined) {
         delete allowedUpdates[key];
       }
     });
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .update({
         ...allowedUpdates,
         updated_at: new Date().toISOString()
       })
-      .eq('id', user.id);
+      .eq('id', user.id)
+      .select('id');
 
     if (error) {
-      return { success: false, message: error.message };
+      console.error('Profile update error:', error.message);
+
+      return {
+        success: false,
+        message: error.message
+      };
     }
 
-    await loadProfile({
-      id: user.id,
-      email: user.email,
-      user_metadata: {}
-    });
+    // Verify that a profile row was actually updated
+    if (!data || data.length === 0) {
+      return {
+        success: false,
+        message: 'Profile was not updated. Please check your permissions.'
+      };
+    }
 
-    return { success: true };
+    // Reload updated profile from Supabase
+    const { data: authData } = await supabase.auth.getUser();
+
+    if (authData?.user) {
+      await loadProfile(authData.user);
+    }
+
+    return {
+      success: true,
+      message: 'Profile updated successfully!'
+    };
   };
 
+  // Logout
   const logout = async () => {
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      return { success: false, message: error.message };
+      return {
+        success: false,
+        message: error.message
+      };
     }
 
     setUser(null);
     setRole('citizen');
     setIsAuthenticated(false);
 
-    return { success: true };
+    return {
+      success: true
+    };
   };
 
   return (
