@@ -1,13 +1,10 @@
+
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { 
-  Menu, 
-  MapPin, 
-  Bell, 
-  User, 
-  ArrowRightLeft,
-  ShieldCheck,
-  ChevronRight
+import {
+  Menu,
+  MapPin,
+  Bell
 } from 'lucide-react';
 import Sidebar from './Sidebar';
 import { useAuth } from '../context/AuthContext';
@@ -16,40 +13,84 @@ import './Sidebar.css';
 export default function MainLayout({ children }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const { user, role, isAdmin, switchRole } = useAuth();
+
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
   // Determine current page title
   const getPageInfo = () => {
     const path = location.pathname;
-    if (path === '/dashboard') return { title: 'Citizen Dashboard', breadcrumb: 'Pune Portal / Overview' };
-    if (path === '/feed') return { title: 'Civic Issues Feed', breadcrumb: 'Pune Portal / Public Feed' };
-    if (path === '/register') return { title: 'Report an Issue', breadcrumb: 'Pune Portal / New Grievance' };
-    if (path === '/my-complaints') return { title: 'My Complaints', breadcrumb: 'Pune Portal / Grievance Tracker' };
-    if (path === '/map') return { title: 'Pune Ward Map View', breadcrumb: 'Pune Portal / GIS Map' };
-    if (path === '/admin') return { title: 'Municipal Officer Dashboard', breadcrumb: 'PMC Operations / Zonal Administration' };
-    if (path === '/notifications') return { title: 'Notifications & Alerts', breadcrumb: 'Pune Portal / Civic Updates' };
-    if (path === '/profile') return { title: 'Citizen Profile & Settings', breadcrumb: 'Pune Portal / Account' };
-    return { title: 'Civictrack Portal', breadcrumb: 'Pune Municipal Corporation' };
+
+    if (path === '/dashboard') {
+      return {
+        title: 'Citizen Dashboard',
+        breadcrumb: 'Pune Portal / Overview'
+      };
+    }
+
+    if (path === '/feed') {
+      return {
+        title: 'Civic Issues Feed',
+        breadcrumb: 'Pune Portal / Public Feed'
+      };
+    }
+
+    if (path === '/register') {
+      return {
+        title: 'Report an Issue',
+        breadcrumb: 'Pune Portal / New Grievance'
+      };
+    }
+
+    if (path === '/my-complaints') {
+      return {
+        title: 'My Complaints',
+        breadcrumb: 'Pune Portal / Grievance Tracker'
+      };
+    }
+
+    if (path === '/map') {
+      return {
+        title: 'Pune Ward Map View',
+        breadcrumb: 'Pune Portal / GIS Map'
+      };
+    }
+
+    if (path === '/admin') {
+      return {
+        title: 'Municipal Officer Dashboard',
+        breadcrumb: 'PMC Operations / Zonal Administration'
+      };
+    }
+
+    if (path === '/notifications') {
+      return {
+        title: 'Notifications & Alerts',
+        breadcrumb: 'Pune Portal / Civic Updates'
+      };
+    }
+
+    if (path === '/profile') {
+      return {
+        title: 'Citizen Profile & Settings',
+        breadcrumb: 'Pune Portal / Account'
+      };
+    }
+
+    return {
+      title: 'CiviTrack Portal',
+      breadcrumb: 'Pune Municipal Corporation'
+    };
   };
 
   const pageInfo = getPageInfo();
 
-  const handleRoleToggle = () => {
-    const nextRole = role === 'admin' ? 'citizen' : 'admin';
-    switchRole(nextRole);
-    if (nextRole === 'admin') {
-      navigate('/admin');
-    } else {
-      navigate('/dashboard');
-    }
-  };
-
   return (
     <div className="app-layout">
+
       {/* Vertical Sidebar */}
-      <Sidebar 
+      <Sidebar
         mobileOpen={mobileSidebarOpen}
         setMobileOpen={setMobileSidebarOpen}
         collapsed={sidebarCollapsed}
@@ -58,8 +99,10 @@ export default function MainLayout({ children }) {
 
       {/* Main Content Area */}
       <div className="main-wrapper">
-        {/* Modern Clean Topbar */}
+
+        {/* Topbar */}
         <header className="app-topbar">
+
           <div className="topbar-left">
             <button
               type="button"
@@ -69,29 +112,26 @@ export default function MainLayout({ children }) {
             >
               <Menu size={22} />
             </button>
+
             <div className="topbar-page-info">
-              <span className="topbar-page-title">{pageInfo.title}</span>
-              <span className="topbar-breadcrumb">{pageInfo.breadcrumb}</span>
+              <span className="topbar-page-title">
+                {pageInfo.title}
+              </span>
+
+              <span className="topbar-breadcrumb">
+                {pageInfo.breadcrumb}
+              </span>
             </div>
           </div>
 
           <div className="topbar-right">
+
             <div className="topbar-location-tag">
               <MapPin size={14} />
               <span>Pune Municipal Corporation</span>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-outline btn-sm desktop-only"
-              onClick={handleRoleToggle}
-              title="Switch demo user"
-              style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
-            >
-              <ArrowRightLeft size={14} />
-              <span>{isAdmin ? 'View as Citizen' : 'View as Officer'}</span>
-            </button>
-
+            {/* Notifications */}
             <button
               type="button"
               className="topbar-notif-btn"
@@ -102,18 +142,26 @@ export default function MainLayout({ children }) {
               <span className="notif-unread-dot" />
             </button>
 
-            <div 
-              className="topbar-user-pill" 
+            {/* User Profile */}
+            <div
+              className="topbar-user-pill"
               onClick={() => navigate('/profile')}
               title="View Profile"
             >
-              <img 
-                src={user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'} 
-                alt={user?.name}
+              <img
+                src={
+                  user?.avatar ||
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
+                }
+                alt={user?.name || 'User'}
                 className="topbar-avatar"
               />
-              <span className="topbar-username desktop-only">{user?.name?.split(' ')[0] || 'User'}</span>
+
+              <span className="topbar-username desktop-only">
+                {user?.name?.split(' ')[0] || 'User'}
+              </span>
             </div>
+
           </div>
         </header>
 
@@ -121,6 +169,7 @@ export default function MainLayout({ children }) {
         <main className="content-outlet">
           {children}
         </main>
+
       </div>
     </div>
   );
