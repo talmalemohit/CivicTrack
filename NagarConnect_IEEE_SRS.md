@@ -4,7 +4,7 @@
 
 ---
 
-**Project Title:** NagarConnect – Nagar Nigam Civic Complaint Management & Redressal System  
+**Project Title:** CivicTrack – Civic Complaint Management & Redressal System  
 **Academic Level:** Master of Computer Applications (MCA) – Web Development Mini-Project  
 **Domain:** e-Governance / Civic Technology / Smart Municipal Infrastructure  
 **Author / Candidate:** MCA Final Year Student  
