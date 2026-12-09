@@ -543,3 +543,26 @@
   font-weight: 700;
   margin-left: auto;
 }
+
+/* Dark Mode Toggle Button */
+
+.topbar-theme-btn {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 220ms ease;
+}
+
+.topbar-theme-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--primary);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}

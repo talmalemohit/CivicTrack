@@ -4,10 +4,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
   MapPin,
-  Bell
+  Bell,
+  Sun,
+  Moon
 } from 'lucide-react';
+
 import Sidebar from './Sidebar';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import './Sidebar.css';
 
 export default function MainLayout({ children }) {
@@ -15,6 +19,8 @@ export default function MainLayout({ children }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -130,6 +136,25 @@ export default function MainLayout({ children }) {
               <MapPin size={14} />
               <span>Pune Municipal Corporation</span>
             </div>
+
+            {/* Dark Mode Toggle */}
+            <button
+              type="button"
+              className="topbar-theme-btn"
+              onClick={toggleTheme}
+              title={
+                theme === 'light'
+                  ? 'Switch to Dark Mode'
+                  : 'Switch to Light Mode'
+              }
+              aria-label="Toggle Theme"
+            >
+              {theme === 'light' ? (
+                <Moon size={19} />
+              ) : (
+                <Sun size={19} />
+              )}
+            </button>
 
             {/* Notifications */}
             <button
